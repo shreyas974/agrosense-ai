@@ -156,10 +156,13 @@ export const GazeboDigitalTwin3D: React.FC<GazeboDigitalTwin3DProps> = ({
   cameraUrl,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const pipSlotRef = useRef<HTMLDivElement | null>(null);
   const [camMode, setCamMode] = useState<CameraMode>('orbit');
   const [showPip, setShowPip] = useState<boolean>(true);
   const camModeRef = useRef<CameraMode>('orbit');
   camModeRef.current = camMode;
+  const showPipRef = useRef<boolean>(true);
+  showPipRef.current = showPip;
 
   const liveRef = useRef({
     x: rover?.x ?? -9,
@@ -173,6 +176,7 @@ export const GazeboDigitalTwin3D: React.FC<GazeboDigitalTwin3DProps> = ({
     dosePct,
     stage,
     running: rover?.running ?? false,
+    hasLiveGazeboCam: Boolean(rover?.cameraReady && cameraUrl),
   });
 
   liveRef.current = {
@@ -187,6 +191,7 @@ export const GazeboDigitalTwin3D: React.FC<GazeboDigitalTwin3DProps> = ({
     dosePct,
     stage,
     running: rover?.running ?? false,
+    hasLiveGazeboCam: Boolean(rover?.cameraReady && cameraUrl),
   };
 
   useEffect(() => {
@@ -508,6 +513,12 @@ export const GazeboDigitalTwin3D: React.FC<GazeboDigitalTwin3DProps> = ({
     sprayCone.visible = false;
     roverGroup.add(sprayCone);
 
+    // Onboard Front RGB Camera mounted on rover mast (renders live 3D PiP when Gazebo JPEG stream is offline)
+    const roverCam = new THREE.PerspectiveCamera(62, 224 / 128, 0.08, 60);
+    roverCam.position.set(0.62, 0.78, 0);
+    roverCam.lookAt(3.2, 0.42, 0);
+    roverGroup.add(roverCam);
+
     roverGroup.position.set(liveRef.current.x, 0, -liveRef.current.y);
     roverGroup.rotation.y = liveRef.current.yaw;
     scene.add(roverGroup);
@@ -688,7 +699,31 @@ export const GazeboDigitalTwin3D: React.FC<GazeboDigitalTwin3DProps> = ({
       }
 
       controls.update();
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, container.clientWidth, container.clientHeight);
       renderer.render(scene, camera);
+
+      // Render live 3D onboard rover camera into the PiP slot when local Gazebo JPEG stream is not connected
+      const pipSlot = pipSlotRef.current;
+      if (showPipRef.current && !cur.hasLiveGazeboCam && pipSlot) {
+        const canvasRect = renderer.domElement.getBoundingClientRect();
+        const slotRect = pipSlot.getBoundingClientRect();
+        const left = Math.round(slotRect.left - canvasRect.left);
+        const bottom = Math.round(canvasRect.bottom - slotRect.bottom);
+        const w = Math.round(slotRect.width);
+        const h = Math.round(slotRect.height);
+        if (w > 16 && h > 16 && left >= 0 && bottom >= 0 && left + w <= canvasRect.width + 2) {
+          roverCam.aspect = w / h;
+          roverCam.updateProjectionMatrix();
+          renderer.setScissorTest(true);
+          renderer.setViewport(left, bottom, w, h);
+          renderer.setScissor(left, bottom, w, h);
+          renderer.clearDepth();
+          renderer.render(scene, roverCam);
+          renderer.setScissorTest(false);
+          renderer.setViewport(0, 0, canvasRect.width, canvasRect.height);
+        }
+      }
     };
 
     animate();
@@ -772,20 +807,25 @@ export const GazeboDigitalTwin3D: React.FC<GazeboDigitalTwin3DProps> = ({
         aria-label="Interactive 3D Gazebo Harmonic Digital Twin"
       />
 
-      {/* Floating Gazebo RGB Camera PiP */}
+      {/* Floating Gazebo RGB Camera PiP (Live Gazebo JPEG when connected, live 3D Onboard Twin Cam otherwise) */}
       {showPip && (
-        <div className="absolute bottom-12 right-3 z-10 w-48 overflow-hidden rounded-xl border border-cyan-400/40 bg-[#07110C]/90 shadow-xl backdrop-blur-md sm:w-56">
-          <div className="flex items-center justify-between border-b border-white/10 px-2.5 py-1 font-mono text-[10px] text-cyan-300">
+        <div className="pointer-events-none absolute bottom-12 right-3 z-10 w-48 overflow-hidden rounded-xl border border-cyan-400/40 shadow-xl sm:w-56">
+          <div className="flex items-center justify-between border-b border-white/10 bg-[#07110C]/90 px-2.5 py-1 font-mono text-[10px] text-cyan-300 backdrop-blur-md">
             <span>/kanmani/camera (RGB)</span>
-            <span className={rover?.cameraReady ? 'text-lime-400' : 'text-slate-500'}>
-              {rover?.cameraReady ? 'LIVE' : 'WAIT'}
+            <span className={rover?.cameraReady && cameraUrl ? 'text-lime-400' : 'text-amber-300'}>
+              {rover?.cameraReady && cameraUrl ? 'GAZEBO LIVE' : '3D TWIN SIM'}
             </span>
           </div>
           {rover?.cameraReady && cameraUrl ? (
-            <img src={cameraUrl} alt="Live Gazebo rover RGB stream" className="h-32 w-full object-cover bg-black" />
+            <img src={cameraUrl} alt="Live Gazebo rover RGB stream" className="h-32 w-full bg-black object-cover" />
           ) : (
-            <div className="grid h-28 place-items-center px-3 text-center font-mono text-[10px] text-slate-400">
-              Awaiting Gazebo RGB camera frame…
+            <div ref={pipSlotRef} className="relative h-32 w-full bg-transparent">
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div className="h-5 w-5 rounded-full border border-cyan-300/60" />
+              </div>
+              <div className="absolute bottom-1 left-2 rounded bg-black/55 px-1.5 py-0.5 font-mono text-[9px] text-cyan-200">
+                Onboard WebGL Camera (SIM)
+              </div>
             </div>
           )}
         </div>
