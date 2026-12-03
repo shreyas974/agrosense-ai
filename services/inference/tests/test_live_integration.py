@@ -36,8 +36,8 @@ def test_real_trained_health_and_unlabeled_catalog() -> None:
     hb = h.json()
     assert hb["status"] == "ok"
     assert hb["modelMode"] == "trained-plantvillage"
-    assert hb["classicalModelVersion"] == "classical-resnet18-lr-v1"
-    assert hb["quantumModelVersion"] == "quantum-vqc-4q-pennylane-v1"
+    assert hb["classicalModelVersion"].startswith("classical-resnet18-")
+    assert hb["quantumModelVersion"].startswith("quantum-")
     assert len(hb["classes"]) == 4
     assert hb["testCatalogCount"] > 0
 

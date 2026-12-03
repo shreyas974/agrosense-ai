@@ -502,3 +502,4 @@ export const KanmaniVoiceAssistant: React.FC = () => {
     </div>
   );
 };
+

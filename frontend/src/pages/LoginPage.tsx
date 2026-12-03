@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -26,6 +26,20 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('kanmani2026');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [liveStats, setLiveStats] = useState<{ cAcc: string; qAcc: string; nTest: number } | null>(null);
+
+  useEffect(() => {
+    fetch('/v1/training-metrics')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        const cAcc = ((d.classical?.fullCnnLr?.test?.accuracy ?? 0) * 100).toFixed(1) + '%';
+        const qAcc = ((d.quantum?.selectedModel?.test?.accuracy ?? 0) * 100).toFixed(1) + '%';
+        const nTest = d.dataset?.totals?.test ?? 0;
+        setLiveStats({ cAcc, qAcc, nTest });
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,12 +146,14 @@ export const LoginPage: React.FC = () => {
             <div className="mt-8 grid grid-cols-2 gap-3 font-mono text-xs">
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
                 <div className="text-[10px] uppercase tracking-wider text-slate-400">Classical CNN</div>
-                <div className="mt-1 text-lg font-bold text-lime-300">88.1%</div>
-                <div className="text-[11px] text-slate-400">PlantVillage n=84 test</div>
+                <div className="mt-1 text-lg font-bold text-lime-300">{liveStats?.cAcc ?? '—'}</div>
+                <div className="text-[11px] text-slate-400">
+                  PlantVillage n={liveStats?.nTest ?? '…'} test
+                </div>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
-                <div className="text-[10px] uppercase tracking-wider text-slate-400">Quantum 4q VQC</div>
-                <div className="mt-1 text-lg font-bold text-cyan-300">70.2%</div>
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">Quantum 4q HQNN</div>
+                <div className="mt-1 text-lg font-bold text-cyan-300">{liveStats?.qAcc ?? '—'}</div>
                 <div className="text-[11px] text-slate-400">PennyLane 3-layer PQC</div>
               </div>
             </div>
@@ -284,3 +300,4 @@ export const LoginPage: React.FC = () => {
     </div>
   );
 };
+

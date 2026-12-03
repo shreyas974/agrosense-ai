@@ -201,6 +201,7 @@ def _build_qml_explanation(lang: LockedLang, state: dict[str, Any]) -> str:
     q_bench = (models_b.get("quantumVqc4Qubit") or {}).get("test") or {}
     c_acc = f"{c_bench['accuracy'] * 100:.1f}%" if "accuracy" in c_bench else AWAITING
     q_acc = f"{q_bench['accuracy'] * 100:.1f}%" if "accuracy" in q_bench else AWAITING
+    n_test = c_bench.get("testSamples", "?")
 
     if pred:
         c = pred["classical"]
@@ -212,18 +213,18 @@ def _build_qml_explanation(lang: LockedLang, state: dict[str, Any]) -> str:
             return (
                 f"ಕಣ್ಮಣಿ ಕ್ವಾಂಟಮ್ ಮತ್ತು ಕ್ಲಾಸಿಕಲ್ ವಿಶ್ಲೇಷಣೆ: ಪ್ರಸ್ತುತ ಎಲೆ ಮಾದರಿಯಲ್ಲಿ ಕ್ಲಾಸಿಕಲ್ ResNet18 ಮಾದರಿಯು "
                 f"{c['displayNameKn']} ({c['confidence'] * 100:.1f}% ಅಂಕ, {c['latencyMs']:.1f} ಮಿ.ಸೆ.) ಎಂದು ಗುರುತಿಸಿದೆ. "
-                f"4-ಕ್ಯೂಬಿಟ್ ಪೆನ್ನಿಲೇನ್ ಕ್ವಾಂಟಮ್ ಸರ್ಕ್ಯೂಟ್ PCA 4 ಆಯಾಮದ ಲಕ್ಷಣಗಳ ಮೇಲೆ {q['displayNameKn']} "
+                f"4-ಕ್ಯೂಬಿಟ್ ಪೆನ್ನಿಲೇನ್ ಕ್ವಾಂಟಮ್ ಸರ್ಕ್ಯೂಟ್ {q['displayNameKn']} "
                 f"({q['confidence'] * 100:.1f}% ಅಂಕ, {q['latencyMs']:.1f} ಮಿ.ಸೆ.) ಎಂದು ಗುರುತಿಸಿದೆ. "
-                f"ಅಂತಿಮ ನಿರ್ಧಾರ: {cls_kn}. ನಿಜವಾದ ಪ್ಲಾಂಟ್ ವಿಲೇಜ್ ಪರೀಕ್ಷಾ ಸೆಟ್ ನಲ್ಲಿ ಕ್ಲಾಸಿಕಲ್ ನಿಖರತೆ {c_acc} "
+                f"ಅಂತಿಮ ನಿರ್ಧಾರ: {cls_kn}. ನಿಜವಾದ ಪ್ಲಾಂಟ್ ವಿಲೇಜ್ ಪರೀಕ್ಷಾ ಸೆಟ್ ನಲ್ಲಿ (n={n_test}) ಕ್ಲಾಸಿಕಲ್ ನಿಖರತೆ {c_acc} "
                 f"ಮತ್ತು ಕ್ವಾಂಟಮ್ ನಿಖರತೆ {q_acc} ಆಗಿದ್ದು, ಇದು ಕ್ವಾಂಟಮ್ ಮೇಲುಗೈ ಸಾಬೀತುಪಡಿಸುವುದಿಲ್ಲ."
             )
         return (
             f"Classical vs. Quantum diagnosis summary: On the current leaf sample, the Classical ResNet18 CNN "
             f"predicted {c['displayNameEn']} ({c['confidence'] * 100:.1f}% uncalibrated score in {c['latencyMs']:.1f} ms), "
-            f"while the 4-qubit PennyLane Variational Quantum Circuit over train-fitted PCA(4) embeddings predicted "
+            f"while the 4-qubit PennyLane Data-Re-Uploading VQC predicted "
             f"{q['displayNameEn']} ({q['confidence'] * 100:.1f}% uncalibrated score in {q['latencyMs']:.1f} ms). "
-            f"Consensus status: {agree}; locked assessment: {cls_en}. On our held-out PlantVillage test split (n=84), "
-            f"Classical ResNet18 measured {c_acc} accuracy vs. {q_acc} for the 4-qubit VQC; this simulated 4-qubit circuit "
+            f"Consensus status: {agree}; locked assessment: {cls_en}. On our held-out PlantVillage test split (n={n_test}), "
+            f"Classical ResNet18 measured {c_acc} accuracy vs. {q_acc} for the 4-qubit HQNN; this simulated 4-qubit circuit "
             f"is an experimental comparison and does not claim quantum advantage."
         )
 

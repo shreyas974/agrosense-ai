@@ -232,3 +232,4 @@ class AuthManager:
             role=str(row["role"]),
             createdAt=str(row["created_at"]),
         )
+

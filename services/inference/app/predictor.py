@@ -1,9 +1,10 @@
-"""Real PlantVillage Classical CNN (ResNet18) + PennyLane 4-Qubit VQC predictor.
+"""Real PlantVillage Fine-Tuned Classical CNN (ResNet18) + Hybrid 4-Qubit PennyLane
+Data-Re-Uploading VQC predictor.
 
 Strict TEAM-RULEBOOK invariants:
 - Never reads or accepts ground-truth scenario/dataset labels.
 - Never fetches arbitrary user-provided URLs.
-- Validates uploaded image bytes, dimensions, and basic visual quality before inference.
+- Validates uploaded image bytes, dimensions, and visual quality before inference.
 - Returns explicit "uncertain" class when image quality fails, confidence is below threshold,
   or Classical vs. Quantum classifiers strongly disagree.
 - Measures real wall-clock latency in milliseconds per branch and end-to-end.
@@ -48,18 +49,21 @@ STRONG_CLASSICAL_OVERRIDE = 0.80
 DEFAULT_LIMITATIONS = [
     "Trained on controlled PlantVillage Tomato leaf images; real field lighting and unseen cultivars/diseases may be out-of-distribution.",
     "Confidence values are uncalibrated softmax probabilities, not calibrated biological certainty.",
-    "Quantum 4-qubit VQC runs on PennyLane default.qubit (classical statevector simulator) over 4-d PCA features; no quantum advantage is claimed.",
+    "Hybrid 4-qubit PennyLane Data-Re-Uploading VQC runs on default.qubit (classical statevector simulator); no quantum advantage is claimed.",
     "Visual prediction supports evidence-based inspection only and does not prescribe real agricultural chemicals.",
 ]
 
 
-def _build_vqc_qnode(n_qubits: int, n_layers: int):
+def _build_vqc_qnode(n_qubits: int, n_layers: int, reuploading: bool = True):
     dev = qml.device("default.qubit", wires=n_qubits)
 
     @qml.qnode(dev, interface="torch", diff_method="backprop")
     def circuit(inputs: torch.Tensor, weights: torch.Tensor):
-        qml.AngleEmbedding(inputs, wires=range(n_qubits), rotation="Y")
+        if not reuploading:
+            qml.AngleEmbedding(inputs, wires=range(n_qubits), rotation="Y")
         for layer in range(n_layers):
+            if reuploading:
+                qml.AngleEmbedding(inputs, wires=range(n_qubits), rotation="Y")
             for q in range(n_qubits):
                 qml.RY(weights[layer, q, 0], wires=q)
                 qml.RZ(weights[layer, q, 1], wires=q)
@@ -70,15 +74,36 @@ def _build_vqc_qnode(n_qubits: int, n_layers: int):
     return circuit
 
 
-class _LoadedQuantumVQC(nn.Module):
-    def __init__(self, num_classes: int, n_qubits: int = 4, n_layers: int = 3):
+class _LoadedLegacyQuantumVQC(nn.Module):
+    def __init__(self, num_classes: int, n_qubits: int = 4, n_layers: int = 3, reuploading: bool = False):
         super().__init__()
-        self.qnode = _build_vqc_qnode(n_qubits, n_layers)
+        self.qnode = _build_vqc_qnode(n_qubits, n_layers, reuploading=reuploading)
         self.q_weights = nn.Parameter(torch.zeros(n_layers, n_qubits, 2))
         self.readout = nn.Linear(n_qubits, num_classes)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         q_out = self.qnode(x, self.q_weights)
+        q_tensor = torch.stack(q_out, dim=-1).to(dtype=torch.float32)
+        return self.readout(q_tensor)
+
+
+class _LoadedDataReuploadingHQNN(nn.Module):
+    def __init__(self, in_dim: int, num_classes: int, n_qubits: int = 4, n_layers: int = 3):
+        super().__init__()
+        self.encoder = nn.Sequential(
+            nn.Linear(in_dim, 32),
+            nn.LayerNorm(32),
+            nn.GELU(),
+            nn.Dropout(0.25),
+            nn.Linear(32, n_qubits),
+        )
+        self.qnode = _build_vqc_qnode(n_qubits, n_layers, reuploading=True)
+        self.q_weights = nn.Parameter(torch.zeros(n_layers, n_qubits, 2))
+        self.readout = nn.Linear(n_qubits, num_classes)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        angles = torch.tanh(self.encoder(x)) * float(np.pi)
+        q_out = self.qnode(angles, self.q_weights)
         q_tensor = torch.stack(q_out, dim=-1).to(dtype=torch.float32)
         return self.readout(q_tensor)
 
@@ -98,7 +123,6 @@ def assess_image_quality(img: Image.Image) -> ImageQualityMetrics:
     arr = np.asarray(img.convert("RGB"), dtype=np.float32)
     rgb_std = float(np.std(arr))
     gray = np.mean(arr, axis=2)
-    # Discrete Laplacian energy as deterministic sharpness proxy.
     lap = (
         gray[:-2, 1:-1]
         + gray[2:, 1:-1]
@@ -164,10 +188,12 @@ class PlantVillageInferenceEngine:
         self.classes: list[str] = []
         self.classical_version: str | None = None
         self.quantum_version: str | None = None
+        self.finetuned_cnn: nn.Module | None = None
         self.backbone: nn.Module | None = None
         self.transform: Any = None
         self.classical_bundle: dict[str, Any] | None = None
-        self.quantum_model: _LoadedQuantumVQC | None = None
+        self.quantum_model: nn.Module | None = None
+        self.quantum_is_hqnn = False
         self.public_samples: dict[str, dict[str, Any]] = {}
 
         self._load_public_catalog()
@@ -180,7 +206,6 @@ class PlantVillageInferenceEngine:
         try:
             data = json.loads(catalog_path.read_text(encoding="utf-8"))
             for item in data.get("samples", []):
-                # Deliberately ignore any label field even if tampered with.
                 sid = str(item["sampleId"])
                 rel_path = str(item["relPath"])
                 resolved = (self.dataset_dir / rel_path).resolve()
@@ -199,39 +224,65 @@ class PlantVillageInferenceEngine:
             self.public_samples = {}
 
     def _load_models(self) -> None:
-        classical_path = self.checkpoints_dir / "classical_resnet18_head.joblib"
+        classical_joblib = self.checkpoints_dir / "classical_resnet18_head.joblib"
+        classical_pth = self.checkpoints_dir / "classical_crop_model.pth"
         quantum_path = self.checkpoints_dir / "quantum_vqc.pt"
-        if not (classical_path.exists() and quantum_path.exists()):
+        if not (classical_joblib.exists() and quantum_path.exists()):
             self.loaded = False
             return
 
-        bundle = joblib.load(classical_path)
+        bundle = joblib.load(classical_joblib)
         q_ckpt = torch.load(quantum_path, map_location="cpu", weights_only=False)
-
-        weights = ResNet18_Weights.DEFAULT
-        backbone = resnet18(weights=weights)
-        backbone.fc = nn.Identity()
-        backbone.eval()
-        backbone.to(self.device)
-        for p in backbone.parameters():
-            p.requires_grad_(False)
-
         classes = list(bundle["classes"])
-        q_model = _LoadedQuantumVQC(
-            num_classes=len(classes),
-            n_qubits=int(q_ckpt["nQubits"]),
-            n_layers=int(q_ckpt["nLayers"]),
-        )
+        weights = ResNet18_Weights.DEFAULT
+        self.transform = weights.transforms()
+
+        # Load fine-tuned ResNet18 (v2) when full stateDict is saved in classical_crop_model.pth.
+        loaded_ft = False
+        if classical_pth.exists():
+            c_ckpt = torch.load(classical_pth, map_location="cpu", weights_only=False)
+            if "stateDict" in c_ckpt:
+                ft_model = resnet18(weights=None)
+                ft_model.fc = nn.Sequential(nn.Dropout(0.30), nn.Linear(512, len(classes)))
+                ft_model.load_state_dict(c_ckpt["stateDict"])
+                ft_model.eval()
+                ft_model.to(self.device)
+                self.finetuned_cnn = ft_model
+                self.classical_version = str(c_ckpt.get("modelVersion", "classical-resnet18-finetuned-v2"))
+                loaded_ft = True
+
+        if not loaded_ft:
+            backbone = resnet18(weights=weights)
+            backbone.fc = nn.Identity()
+            backbone.eval()
+            backbone.to(self.device)
+            self.backbone = backbone
+            self.classical_version = str(bundle.get("modelVersion", "classical-resnet18-lr-v1"))
+
+        if q_ckpt.get("architectureType") == "data_reuploading_hqnn":
+            q_model: nn.Module = _LoadedDataReuploadingHQNN(
+                in_dim=int(q_ckpt.get("inDim", 512)),
+                num_classes=len(classes),
+                n_qubits=int(q_ckpt["nQubits"]),
+                n_layers=int(q_ckpt["nLayers"]),
+            )
+            self.quantum_is_hqnn = True
+        else:
+            q_model = _LoadedLegacyQuantumVQC(
+                num_classes=len(classes),
+                n_qubits=int(q_ckpt["nQubits"]),
+                n_layers=int(q_ckpt["nLayers"]),
+                reuploading=(q_ckpt.get("architectureType") == "pure_reuploading_pca4"),
+            )
+            self.quantum_is_hqnn = False
+
         q_model.load_state_dict(q_ckpt["stateDict"])
         q_model.eval()
 
-        self.backbone = backbone
-        self.transform = weights.transforms()
         self.classical_bundle = bundle
         self.quantum_model = q_model
         self.classes = classes
-        self.classical_version = str(bundle.get("modelVersion", "classical-resnet18-lr-v1"))
-        self.quantum_version = str(q_ckpt.get("modelVersion", "quantum-vqc-4q-pennylane-v1"))
+        self.quantum_version = str(q_ckpt.get("modelVersion", "quantum-hqnn-4q-reuploading-v2"))
         self.loaded = True
 
     def list_public_samples(self) -> list[dict[str, Any]]:
@@ -284,6 +335,37 @@ class PlantVillageInferenceEngine:
         entry = CLASS_LABELS.get(code, {"en": code, "kn": code})
         return entry["en"], entry["kn"]
 
+    def _extract_features_and_classical_probs(self, tensor: torch.Tensor) -> tuple[np.ndarray, np.ndarray, float, float]:
+        t0 = time.perf_counter()
+        if self.finetuned_cnn is not None:
+            m = self.finetuned_cnn
+            with torch.no_grad():
+                x = m.conv1(tensor)
+                x = m.bn1(x)
+                x = m.relu(x)
+                x = m.maxpool(x)
+                x = m.layer1(x)
+                x = m.layer2(x)
+                x = m.layer3(x)
+                x = m.layer4(x)
+                emb_t = torch.flatten(m.avgpool(x), 1)
+                feat_ms = (time.perf_counter() - t0) * 1000.0
+                t_head = time.perf_counter()
+                logits = m.fc(emb_t)
+                probs = torch.softmax(logits, dim=-1).cpu().numpy()[0]
+                c_ms = feat_ms + (time.perf_counter() - t_head) * 1000.0
+            return emb_t.cpu().numpy(), probs, feat_ms, c_ms
+
+        assert self.backbone is not None and self.classical_bundle is not None
+        with torch.no_grad():
+            emb = self.backbone(tensor).cpu().numpy()
+        feat_ms = (time.perf_counter() - t0) * 1000.0
+        t_head = time.perf_counter()
+        emb_s = self.classical_bundle["scaler_512"].transform(emb)
+        probs = self.classical_bundle["clf_512"].predict_proba(emb_s)[0]
+        c_ms = feat_ms + (time.perf_counter() - t_head) * 1000.0
+        return emb, probs, feat_ms, c_ms
+
     def predict_image(
         self,
         raw_bytes: bytes,
@@ -295,7 +377,7 @@ class PlantVillageInferenceEngine:
         lang: KanmaniLang = "en",
         voice: KanmaniVoice = "FEMALE",
     ) -> PredictResponse:
-        if not self.loaded or self.backbone is None or self.classical_bundle is None or self.quantum_model is None:
+        if not self.loaded or self.classical_bundle is None or self.quantum_model is None:
             raise RuntimeError(
                 "Trained model checkpoints unavailable. Run research/prepare_plantvillage.py, "
                 "research/classical/train_classical.py, and research/quantum/train_quantum.py."
@@ -305,32 +387,22 @@ class PlantVillageInferenceEngine:
         rgb = validate_and_decode_image(raw_bytes)
         quality = assess_image_quality(rgb)
 
-        # Shared frozen CNN embedding extraction.
-        t_feat_start = time.perf_counter()
-        with torch.no_grad():
-            tensor = self.transform(rgb).unsqueeze(0).to(self.device)
-            emb = self.backbone(tensor).cpu().numpy()
-        feat_ms = (time.perf_counter() - t_feat_start) * 1000.0
-
-        # Classical branch: ResNet18 512-d + StandardScaler + LogisticRegression.
-        t_c_start = time.perf_counter()
-        scaler_512 = self.classical_bundle["scaler_512"]
-        clf_512 = self.classical_bundle["clf_512"]
-        emb_s = scaler_512.transform(emb)
-        c_probs = clf_512.predict_proba(emb_s)[0]
+        tensor = self.transform(rgb).unsqueeze(0).to(self.device)
+        emb, c_probs, feat_ms, c_ms = self._extract_features_and_classical_probs(tensor)
         c_idx = int(np.argmax(c_probs))
         c_cls = self.classes[c_idx]
         c_conf = float(c_probs[c_idx])
-        c_ms = feat_ms + (time.perf_counter() - t_c_start) * 1000.0
 
-        # Quantum branch: same 512-d scaled embedding -> PCA(4) -> [0, pi] -> PennyLane 4-qubit VQC.
+        # Quantum branch
         t_q_start = time.perf_counter()
-        pca_4 = self.classical_bundle["pca_4"]
-        angle_scaler = self.classical_bundle["angle_scaler"]
-        z_raw = pca_4.transform(emb_s)
-        z_angles = np.clip(angle_scaler.transform(z_raw), 0.0, float(np.pi))
+        emb_s = self.classical_bundle["scaler_512"].transform(emb)
         with torch.no_grad():
-            q_logits = self.quantum_model(torch.tensor(z_angles, dtype=torch.float32))
+            if self.quantum_is_hqnn:
+                q_logits = self.quantum_model(torch.tensor(emb_s, dtype=torch.float32))
+            else:
+                z_raw = self.classical_bundle["pca_4"].transform(emb_s)
+                z_angles = np.clip(self.classical_bundle["angle_scaler"].transform(z_raw), 0.0, float(np.pi))
+                q_logits = self.quantum_model(torch.tensor(z_angles, dtype=torch.float32))
             q_probs = torch.softmax(q_logits, dim=-1).cpu().numpy()[0]
         q_idx = int(np.argmax(q_probs))
         q_cls = self.classes[q_idx]
@@ -341,8 +413,8 @@ class PlantVillageInferenceEngine:
         q_en, q_kn = self._display_pair(q_cls)
 
         classical_branch = ModelBranchPrediction(
-            modelVersion=self.classical_version or "classical-resnet18-lr-v1",
-            architecture="Frozen ResNet18 (512-d) + LogisticRegression",
+            modelVersion=self.classical_version or "classical-resnet18-finetuned-v2",
+            architecture="Fine-Tuned ResNet18 (layer4 + fc) CNN" if self.finetuned_cnn else "Frozen ResNet18 + LR",
             predictedClass=c_cls,
             displayNameEn=c_en,
             displayNameKn=c_kn,
@@ -352,8 +424,12 @@ class PlantVillageInferenceEngine:
             latencyMs=round(c_ms, 2),
         )
         quantum_branch = ModelBranchPrediction(
-            modelVersion=self.quantum_version or "quantum-vqc-4q-pennylane-v1",
-            architecture="Frozen ResNet18 -> PCA(4) -> 4-qubit PennyLane VQC",
+            modelVersion=self.quantum_version or "quantum-vqc-4q-reuploading-pca4-v2",
+            architecture=(
+                "Fine-Tuned ResNet18 -> Learned 4-d Encoder -> 4-Qubit PennyLane Data-Reuploading HQNN"
+                if self.quantum_is_hqnn
+                else "Fine-Tuned ResNet18 -> PCA(4) -> 4-Qubit PennyLane Data-Reuploading VQC"
+            ),
             predictedClass=q_cls,
             displayNameEn=q_en,
             displayNameKn=q_kn,
@@ -441,8 +517,8 @@ class PlantVillageInferenceEngine:
             imageQuality=quality,
             limitations=DEFAULT_LIMITATIONS,
             provenance=(
-                "Real PlantVillage Tomato trained Classical ResNet18 + 4-qubit PennyLane VQC "
-                "(CPU inference; no ground-truth label supplied)."
+                "Real PlantVillage Tomato trained Fine-Tuned ResNet18 + 4-qubit PennyLane "
+                "Data-Reuploading VQC (CPU inference; no ground-truth label supplied)."
             ),
             latencyMs=round(total_ms, 2),
             kanmani=kanmani_report,

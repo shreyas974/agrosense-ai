@@ -89,3 +89,4 @@ def test_kanmani_chat_locked_single_language_and_qml_grounding(tmp_path: Path) -
     )
     assert r_compat.status_code == 200
     assert "drip" in r_compat.json()["reply"].lower()
+

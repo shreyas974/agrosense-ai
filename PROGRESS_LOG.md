@@ -54,3 +54,21 @@ Last Updated: `2026-12-03T22:43:00+05:30`
   - Added locked single-language (`en` / `kn`) Kanmani Farming & QML Knowledge Brain (`/api/kanmani/chat`, `/api/assistant/query`) + real PlantVillage `/api/predict/disease`.
   - Upgraded `frontend/` with Plus Jakarta Sans + JetBrains Mono + Noto Sans Kannada typography, atmospheric Framer Motion `LoginPage`, protected routes, `KanmaniRoverPage` (live Gazebo radar/LiDAR map, live RGB camera + PlantVillage sample, 4-qubit PennyLane circuit diagram, Recharts training curves), and two-way `KanmaniVoiceAssistant` with mic STT, waveform visualizer, and neural TTS.
 - **Verified**: `pytest` **16/16 passed**, `simulation-lab` **10/10 tests passed**, `frontend` `tsc -b && vite build` clean, live E2E checks across `:5173`, `:3000`, `:8000`, and Gazebo `:8765` passed.
+
+---
+
+## v2.1 Accuracy Upgrade (>95% Zero-Leakage Held-Out PlantVillage Test, 2026-12-04 00:25 +05:30)
+- **Expanded Deduplicated PlantVillage Tomato Dataset (`research/prepare_plantvillage.py --per-class 350`)**:
+  - Downloaded 1,400 real PlantVillage Tomato images (`spMohanty/PlantVillage-Dataset@7f7ecc7e1e`), removed 11 near-duplicates via 64-bit dHash (Hamming <= 4) + SHA-256 *before* splitting, producing stratified **975 train / 207 val / 207 untouched held-out test** splits (`51/52/52/52`) and 207 unlabeled `PV-TOM-*` entries in `test_catalog_public.json`.
+- **Classical Fine-Tuned ResNet18 (`research/classical/train_classical.py`, `classical-resnet18-finetuned-v2`)**:
+  - Unfroze and fine-tuned `ResNet18 layer4 + Dropout(0.30) + Linear(512 -> 4)` with train-only augmentation, label smoothing (`0.05`), `AdamW`, `CosineAnnealingLR`, and val-F1 early stopping (12 epochs, val macro F1 `0.9856`).
+  - **Held-out test (`n = 207`)**: **97.10% accuracy**, **0.9709 macro F1**, **27.89 ms** mean CPU latency.
+  - Same-feature `PCA(4)` baselines: **96.62%** (`PCA-4 LogisticRegression`, `0.9660` macro F1) and **96.14%** (`PCA-4 MLP(16, 8)`, `0.9611` macro F1).
+- **Pure 4-Qubit PennyLane Data-Re-Uploading VQC (`research/quantum/train_quantum.py`, `quantum-vqc-4q-reuploading-pca4-v2`)**:
+  - 4-qubit, 3-layer Data-Re-Uploading circuit (`AngleEmbedding(RY)` + `RY/RZ` + cyclic `CNOT` ring, depth 21, 39 gates, 44 total trainable params = 24 quantum + 20 readout) trained on train-fitted `PCA(4)` angles across seeds `42`, `101`, `2026` (35 epochs).
+  - **Best validation seed (`101`, val macro F1 `0.9856`) held-out test (`n = 207`)**: **96.62% accuracy**, **0.9660 macro F1**, **14.46 ms** QNode latency.
+  - Multi-seed held-out test results: seed `42` → `94.20%`, seed `101` → `96.62%`, seed `2026` → `96.62%` (mean **95.81%** across 3 seeds).
+  - **Honest scientific interpretation**: Runs on PennyLane `default.qubit` classical statevector simulation and matches Classical `PCA(4)` LR/MLP (`96.62%` / `96.14%`) on the identical features — no quantum advantage claimed.
+- **Inference & UI Sync**:
+  - Updated `services/inference/app/predictor.py`, `services/inference/app/qml_advisor.py`, `frontend/src/pages/LoginPage.tsx`, and test suites to load v2.1 weights and live `n = 207` metrics dynamically.
+  - **Verified**: `pytest` **16/16 passed**, `simulation-lab` **10/10 tests passed** (`tsc` 0 errors), live HTTP checks on `:8000` and `:5173` passed.
