@@ -130,6 +130,70 @@ interface BridgeState {
 }
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
+const IS_LOCAL_HOST =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+const HAS_LIVE_BACKEND = Boolean(API_BASE) || IS_LOCAL_HOST;
+
+const BROWSER_SIM_ROUTES: Record<'inspect' | 'start' | 'return-camp', Array<[number, number]>> = {
+  inspect: [
+    [-9.0, 0.0],
+    [-7.2, 1.2],
+    [-4.8, 3.6],
+    [-2.2, 4.5],
+    [1.4, 1.5],
+    [4.8, -1.5],
+    [0.0, 1.2],
+    [-5.5, 1.0],
+    [-9.0, 0.0],
+  ],
+  start: [
+    [-9.0, 0.0],
+    [-6.5, 1.4],
+    [-2.2, 4.5],
+    [-5.5, 1.2],
+    [-9.0, 0.0],
+  ],
+  'return-camp': [
+    [-9.0, 0.0],
+  ],
+};
+
+function makeBrowserSimState(overrides?: Partial<BridgeState['rover']>, stage = 'FIELD_SCAN', batchPct = 0, dosePct = 0): BridgeState {
+  return {
+    stage,
+    telemetrySource: 'Browser 3D Simulation (Fixture Mode)',
+    gazeboConnected: false,
+    rover: {
+      x: -9.0,
+      y: 0.0,
+      yaw: 0.0,
+      phase: 'Browser Simulation Mode (Gazebo offline) — Ready at Base Camp',
+      target: 'T-01',
+      scanCount: 0,
+      replans: 1,
+      frontClearance: 3.4,
+      arms: 'Stowed',
+      running: false,
+      joints: {},
+      lidar: [],
+      plannedPath: [],
+      cameraReady: false,
+      ...overrides,
+    },
+    prediction: null,
+    sample: null,
+    batchPct,
+    dosePct,
+    events: [
+      {
+        time: new Date().toLocaleTimeString(),
+        message: 'Browser 3D simulation mode active (connect local Gazebo or configure VITE_API_BASE_URL for live backend).',
+      },
+    ],
+  };
+}
+
 const STAGES = [
   { key: 'FIELD_SCAN', label: '1. Field Scan', sub: 'LiDAR & Camera' },
   { key: 'DISEASE_DETECTION', label: '2. QML Detect', sub: 'CNN vs 4q VQC' },
@@ -150,8 +214,10 @@ export const KanmaniRoverPage: React.FC = () => {
   const [camTick, setCamTick] = useState(0);
   const [simView, setSimView] = useState<'3d' | 'radar'>('3d');
   const wsRef = useRef<WebSocket | null>(null);
+  const simTimerRef = useRef<number | null>(null);
 
   const loadStatic = useCallback(async () => {
+    if (!HAS_LIVE_BACKEND) return;
     try {
       const [mRes, sRes] = await Promise.all([
         apiFetch(`${API_BASE}/v1/training-metrics`),
@@ -172,6 +238,15 @@ export const KanmaniRoverPage: React.FC = () => {
 
   useEffect(() => {
     void loadStatic();
+    if (!HAS_LIVE_BACKEND) {
+      setBridge((prev) => prev ?? makeBrowserSimState());
+      return () => {
+        if (simTimerRef.current) {
+          window.clearInterval(simTimerRef.current);
+          simTimerRef.current = null;
+        }
+      };
+    }
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = API_BASE ? API_BASE.replace(/^http/, 'ws') + '/ws/kanmani' : `${proto}//${window.location.host}/ws/kanmani`;
     let closed = false;
@@ -236,6 +311,119 @@ export const KanmaniRoverPage: React.FC = () => {
 
   const sendGazeboCmd = async (mode: 'inspect' | 'start' | 'return-camp' | 'stop') => {
     setError('');
+    if (!HAS_LIVE_BACKEND) {
+      if (simTimerRef.current) {
+        window.clearInterval(simTimerRef.current);
+        simTimerRef.current = null;
+      }
+      if (mode === 'stop') {
+        setBridge((prev) =>
+          makeBrowserSimState({
+            ...(prev?.rover ?? {}),
+            running: false,
+            phase: 'Browser Simulation Stopped',
+            arms: 'Stowed',
+          })
+        );
+        return;
+      }
+      const startX = bridge?.rover.x ?? -9.0;
+      const startY = bridge?.rover.y ?? 0.0;
+      const waypoints: Array<[number, number]> =
+        mode === 'return-camp' ? [[startX, startY], [-9.0, 0.0]] : BROWSER_SIM_ROUTES[mode];
+      let seg = 0;
+      let t = 0;
+      const targetStage = mode === 'return-camp' ? 'RETURN_TO_CAMP' : 'FIELD_SCAN';
+      setBridge(
+        makeBrowserSimState(
+          {
+            x: waypoints[0][0],
+            y: waypoints[0][1],
+            running: true,
+            plannedPath: waypoints,
+            phase:
+              mode === 'return-camp'
+                ? 'Browser Sim: Returning to Base Camp (-9, 0)'
+                : 'Browser Sim: Navigating A* corridor to tomato canopy',
+            arms: 'Stowed',
+          },
+          targetStage
+        )
+      );
+      simTimerRef.current = window.setInterval(() => {
+        if (seg >= waypoints.length - 1) {
+          if (simTimerRef.current) {
+            window.clearInterval(simTimerRef.current);
+            simTimerRef.current = null;
+          }
+          setBridge((prev) =>
+            makeBrowserSimState(
+              {
+                ...(prev?.rover ?? {}),
+                x: waypoints[waypoints.length - 1][0],
+                y: waypoints[waypoints.length - 1][1],
+                running: false,
+                plannedPath: [],
+                phase:
+                  mode === 'return-camp'
+                    ? 'Browser Sim: Docked at Base Camp'
+                    : 'Browser Sim: Mission pass complete — Ready at Base Camp',
+                arms: 'Stowed',
+                joints: {},
+              },
+              mode === 'start' ? 'DEPLOY_TREATMENT' : 'RETURN_TO_CAMP',
+              mode === 'start' ? 100 : 0,
+              mode === 'start' ? 100 : 0
+            )
+          );
+          return;
+        }
+        const [x0, y0] = waypoints[seg];
+        const [x1, y1] = waypoints[seg + 1];
+        const dist = Math.max(0.2, Math.hypot(x1 - x0, y1 - y0));
+        t += 0.14 / dist;
+        if (t >= 1) {
+          seg += 1;
+          t = 0;
+          return;
+        }
+        const x = x0 + (x1 - x0) * t;
+        const y = y0 + (y1 - y0) * t;
+        const yaw = Math.atan2(y1 - y0, x1 - x0);
+        const nearPlant = x > -3;
+        const stage =
+          mode === 'return-camp'
+            ? 'RETURN_TO_CAMP'
+            : nearPlant
+              ? mode === 'start'
+                ? 'DEPLOY_TREATMENT'
+                : 'DISEASE_DETECTION'
+              : 'FIELD_SCAN';
+        setBridge(
+          makeBrowserSimState(
+            {
+              x,
+              y,
+              yaw,
+              running: true,
+              plannedPath: waypoints.slice(seg),
+              target: x > 3 ? 'T-03' : x > 0 ? 'T-02' : 'T-01',
+              phase: nearPlant
+                ? 'Browser Sim: Scanning tomato canopy (SIM)'
+                : 'Browser Sim: Traversing A* obstacle detour (SIM)',
+              arms: nearPlant ? 'Extended (Canopy Scan)' : 'Stowed',
+              joints: nearPlant
+                ? { left_shoulder_joint: -0.35, left_elbow_joint: 0.9, right_shoulder_joint: -0.35, right_elbow_joint: 0.9 }
+                : {},
+            },
+            stage,
+            mode === 'start' && nearPlant ? 65 : 0,
+            mode === 'start' && nearPlant ? 55 : 0
+          )
+        );
+      }, 90);
+      return;
+    }
     try {
       if (mode !== 'stop' && bridge?.rover.running) {
         await apiFetch(`${API_BASE}/api/mission/stop`, { method: 'POST' });
