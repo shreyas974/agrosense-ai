@@ -118,8 +118,13 @@ class KanmaniBridgeHub:
                 "replans": 0,
                 "frontClearance": 15.0,
                 "arms": "Stowed",
+                "joints": {},
+                "lidar": [],
                 "plannedPath": [],
+                "cameraReady": False,
+                "cameraFrames": 0,
             },
+            "inspectionResults": [],
             "sample": None,
             "prediction": None,
             "confirmationGranted": False,
@@ -244,9 +249,26 @@ class KanmaniBridgeHub:
                     "replans": int(gz.get("replans", 0)),
                     "frontClearance": float(gz.get("frontClearance", 15.0)),
                     "arms": str(gz.get("arms", "Stowed")),
+                    "joints": gz.get("joints") or {},
+                    "lidar": (gz.get("lidar") or [])[:180],
                     "plannedPath": gz.get("plannedPath") or [],
+                    "cameraReady": bool(gz.get("cameraReady", False)),
+                    "cameraFrames": int(gz.get("cameraFrames", 0)),
                 }
             )
+            self.state["inspectionResults"] = gz.get("inspectionResults") or []
+            if self.state["inspectionResults"]:
+                latest_insp = self.state["inspectionResults"][-1]
+                paired = latest_insp.get("pairedDatasetPrediction")
+                if paired:
+                    self.state["prediction"] = paired
+                    sid = latest_insp.get("sampleId")
+                    if sid:
+                        self.state["sample"] = {
+                            "sampleId": sid,
+                            "cropSpecies": "Tomato",
+                            "imageUrl": f"/v1/samples/{sid}/image",
+                        }
             self.state["batchPct"] = float(gz.get("batch", 0.0))
             self.state["dosePct"] = float(gz.get("dose", 0.0))
             self.state["events"] = (gz.get("events") or [])[-12:]
@@ -366,11 +388,11 @@ class KanmaniBridgeHub:
 
         if msg_type == "gazebo_command":
             cmd = str(msg.get("command") or "")
-            if cmd not in ("start", "stop"):
-                await ws.send_json({"type": "error", "detail": "Gazebo command must be 'start' or 'stop'."})
+            if cmd not in ("inspect", "start", "stop"):
+                await ws.send_json({"type": "error", "detail": "Gazebo command must be 'inspect', 'start', or 'stop'."})
                 return
             try:
-                async with httpx.AsyncClient(timeout=2.0) as client:
+                async with httpx.AsyncClient(timeout=2.5) as client:
                     res = await client.post(f"{self.gazebo_url}/{cmd}")
                     await ws.send_json({"type": "gazebo_ack", "command": cmd, "status": res.status_code, "body": res.text})
             except Exception as exc:

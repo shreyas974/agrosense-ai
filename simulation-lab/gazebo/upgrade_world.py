@@ -34,7 +34,8 @@ for i in range(1,len(verts)-2,2):
  if i==1:faces.append((1,2,3))
  if i+3<len(verts):faces.extend([(i+1,i+3,i+2),(i+2,i+3,i+4)])
 faces.append((len(verts)-2,len(verts),len(verts)-1))
-(assets/'leaf.obj').write_text('\n'.join([f'v {x} {y} {z}' for x,y,z in verts]+[f'f {a} {b} {c}' for a,b,c in faces]))
+(assets/'leaf.mtl').write_text('newmtl leaf_green\nKa 0.12 0.32 0.08\nKd 0.12 0.32 0.08\nKs 0.02 0.02 0.02\nd 1.0\nillum 2\n')
+(assets/'leaf.obj').write_text('\n'.join(['mtllib leaf.mtl','o tomato_leaf','usemtl leaf_green']+[f'v {x} {y} {z}' for x,y,z in verts]+[f'f {a} {b} {c}' for a,b,c in faces]))
 for n in range(1,25):
  m=world.find(f"model[@name='tomato_T{n:02}']");l=m.find('link');l.clear();l.set('name','leaves')
  for i in range(10):
@@ -92,5 +93,23 @@ for side,y in [('left',.3),('right',-.3)]:
   dyn=sub(a,'dynamics');sub(dyn,'damping',.2)
   c=sub(rover,'plugin',filename='gz-sim-joint-position-controller-system',name='gz::sim::systems::JointPositionController');sub(c,'joint_name',child+'_joint');sub(c,'topic','/agrosense/arms/'+child);sub(c,'p_gain',45);sub(c,'d_gain',4);sub(c,'cmd_max',15);sub(c,'cmd_min',-15);sub(c,'initial_position',initial)
 jp=sub(rover,'plugin',filename='gz-sim-joint-state-publisher-system',name='gz::sim::systems::JointStatePublisher');sub(jp,'topic','/agrosense/joint_states')
+# Farm context outside the navigation corridors: trellises, water storage and shelter.
+for row in range(4):
+ y=-5+row*3.2
+ for x in [-4,0,4,8]:
+  staticbox(f'trellis_{row}_{x}',f'{x} {y+.5} .85 0 0 0','.045 .045 1.7','.42 .34 .24')
+ staticbox(f'trellis_wire_{row}',f'2 {y+.5} 1.3 0 0 0','12 .015 .015','.38 .39 .36')
+staticbox('tool_shed','10 5 1.2 0 0 0','4 3 2.4','.48 .40 .29')
+staticbox('shed_roof','10 5 2.45 0 .12 0','4.4 3.5 .12','.28 .30 .29')
+for x in [9,10,11]:staticbox(f'shed_cladding_{x}',f'{x} 3.48 1.2 0 0 0','.025 .035 2.3','.28 .23 .17')
+for y in [2,3]:
+ tank=sub(world,'model',name=f'water_tank_{y}');sub(tank,'static','true');sub(tank,'pose',f'-12 {y} .65 0 0 0');link=sub(tank,'link',name='body');v=sub(link,'visual',name='tank');cy=sub(sub(v,'geometry'),'cylinder');sub(cy,'radius',.4);sub(cy,'length',1.3);material(v,'.19 .34 .40')
+for i in range(36):
+ x=-14+(i%18)*1.6;y=-10.2 if i<18 else 10.2
+ vmodel=sub(world,'model',name=f'boundary_shrub_{i}');sub(vmodel,'static','true');sub(vmodel,'pose',f'{x} {y} .45 0 0 0');l=sub(vmodel,'link',name='body');v=sub(l,'visual',name='canopy');e=sub(sub(v,'geometry'),'ellipsoid');sub(e,'radii','.5 .4 .55');material(v,'.20 .32 .12')
+# Downward pitched inspection lens frames the canopy from the row aisle.
+camera.find('pose').text='.5 0 .53 0 .18 0'
+camera.find('camera/image/width').text='640';camera.find('camera/image/height').text='480'
+
 E.indent(tree,space='  ');tree.write(ROOT/'farmland.sdf',encoding='unicode',xml_declaration=True)
 print('Upgraded world: detailed plants, soil texture, dual arms, camera-ready mast, 360-degree LiDAR')

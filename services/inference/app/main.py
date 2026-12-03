@@ -13,7 +13,8 @@ import secrets
 import uuid
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+import httpx
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 
@@ -252,8 +253,66 @@ def create_app(
             "systemPrompt": KANMANI_SYSTEM_PROMPT,
         }
 
-    @app.websocket("/ws/kanmani")
-    async def ws_kanmani(ws: WebSocket) -> None:
+    @app.get("/v1/gazebo/camera.jpg", dependencies=[Depends(_verify_optional_token)])
+    async def gazebo_camera_proxy() -> Response:
+        hub: KanmaniBridgeHub = app.state.bridge
+        try:
+            async with httpx.AsyncClient(timeout=1.5) as client:
+                r = await client.get(f"{hub.gazebo_url}/camera.jpg")
+                if r.status_code != 200 or not r.content:
+                    raise HTTPException(status_code=503, detail="Gazebo camera frame unavailable.")
+                return Response(content=r.content, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Gazebo camera unreachable: {exc}") from exc
+
+    @app.post("/api/mission/start", dependencies=[Depends(_verify_optional_token)])
+    async def api_mission_start(mode: str = Query(default="inspect", pattern="^(inspect|start)$")) -> dict[str, Any]:
+        hub: KanmaniBridgeHub = app.state.bridge
+        try:
+            async with httpx.AsyncClient(timeout=2.5) as client:
+                r = await client.post(f"{hub.gazebo_url}/{mode}")
+                if r.status_code != 200:
+                    raise HTTPException(status_code=r.status_code, detail=r.text)
+                return {"ok": True, "mode": mode, "gazebo": r.text}
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Gazebo controller unreachable: {exc}") from exc
+
+    @app.post("/api/mission/stop", dependencies=[Depends(_verify_optional_token)])
+    async def api_mission_stop() -> dict[str, Any]:
+        hub: KanmaniBridgeHub = app.state.bridge
+        try:
+            async with httpx.AsyncClient(timeout=2.5) as client:
+                r = await client.post(f"{hub.gazebo_url}/stop")
+                return {"ok": r.status_code == 200, "gazebo": r.text}
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Gazebo controller unreachable: {exc}") from exc
+
+    @app.post("/api/voice/config", dependencies=[Depends(_verify_optional_token)])
+    async def api_voice_config(payload: dict[str, Any]) -> dict[str, Any]:
+        hub: KanmaniBridgeHub = app.state.bridge
+        lang = payload.get("lang")
+        voice = payload.get("voice")
+        if lang is not None and lang not in ("en", "kn", "both"):
+            raise HTTPException(status_code=422, detail="Invalid lang; expected en, kn, or both.")
+        if voice is not None and voice not in ("FEMALE", "MALE"):
+            raise HTTPException(status_code=422, detail="Invalid voice; expected FEMALE or MALE.")
+        if lang:
+            hub.state["lang"] = lang
+        if voice:
+            hub.state["voice"] = voice
+        hub._refresh_kanmani_report()
+        await hub.broadcast()
+        return {"lang": hub.state["lang"], "voice": hub.state["voice"], "kanmani": hub.state["kanmani"]}
+
+    @app.post("/api/speak", dependencies=[Depends(_verify_optional_token)])
+    async def api_speak(payload: KanmaniAudioRequest) -> Response:
+        return await kanmani_audio(payload)
+
+    async def _handle_ws(ws: WebSocket) -> None:
         expected = os.environ.get("INFERENCE_API_TOKEN")
         if expected:
             token = ws.query_params.get("token") or ""
@@ -272,6 +331,14 @@ def create_app(
             hub.disconnect(ws)
         except Exception:
             hub.disconnect(ws)
+
+    @app.websocket("/ws/kanmani")
+    async def ws_kanmani(ws: WebSocket) -> None:
+        await _handle_ws(ws)
+
+    @app.websocket("/ws/telemetry")
+    async def ws_telemetry(ws: WebSocket) -> None:
+        await _handle_ws(ws)
 
     return app
 

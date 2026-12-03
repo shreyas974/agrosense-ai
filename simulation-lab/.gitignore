@@ -3,3 +3,7 @@
 core
 core.*
 gazebo/last-run.json
+
+gazebo/captures/
+
+/gazebo/.launcher.lock

@@ -1,5 +1,14 @@
 'use client';
-import { Component, useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import {
+  Component,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from 'react';
 import {
   Play,
   Pause,
@@ -8,7 +17,6 @@ import {
   Download,
   Leaf,
   FlaskConical,
-  ArrowUpRight,
   Activity,
   Check,
   ChevronRight,
@@ -19,9 +27,17 @@ import {
   RefreshCw,
   ShieldCheck,
   AlertTriangle,
+  Wifi,
+  WifiOff,
+  Camera,
+  Map as MapIcon,
+  Box as CubeIcon,
+  Cpu,
+  Atom,
+  Radio,
 } from 'lucide-react';
-import Scene from './Scene';
-import { Simulation, models, labels, phases } from './engine';
+import Scene, { type GazeboLiveMirror } from './Scene';
+import { Simulation, labels, models } from './engine';
 import {
   labelForClass,
   speakKanmaniReport,
@@ -37,6 +53,14 @@ import {
   type InferenceHealth,
   type PublicSample,
 } from './inferenceClient';
+import {
+  fetchBenchmarkMetrics,
+  fetchKanmaniAudioBlob,
+  KanmaniWsClient,
+  triggerGazeboMission,
+  type BenchmarkReport,
+  type BridgeStateSnapshot,
+} from './wsClient';
 
 class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -46,8 +70,8 @@ class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean 
   render() {
     return this.state.failed ? (
       <div className="loading">
-        3D rendering is unavailable. Enable WebGL in your browser. Mission controls, Kanmani voice
-        commander, and model comparison remain available.
+        3D WebGL viewport unavailable in this browser. Switch to the 2D LiDAR Map or Camera view;
+        all rover controls, ML diagnostics, and Kanmani audio remain active.
       </div>
     ) : (
       this.props.children
@@ -57,6 +81,14 @@ class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean 
 
 const fmtTime = (t: number) =>
   `${Math.floor(t / 60).toString().padStart(2, '0')}:${Math.floor(t % 60).toString().padStart(2, '0')}`;
+
+const FIVE_STAGES = [
+  { key: 'FIELD_SCAN', num: 1, title: 'Field Scan', sub: 'Navigate & capture' },
+  { key: 'DISEASE_DETECTION', num: 2, title: 'Detect', sub: 'CNN vs Quantum' },
+  { key: 'RETURN_TO_CAMP', num: 3, title: 'Return to Camp', sub: 'Dock & report' },
+  { key: 'MEDICINE_PREP', num: 4, title: 'Mix Formula', sub: 'SIMULATED mix' },
+  { key: 'DEPLOY_TREATMENT', num: 5, title: 'Treat Plant', sub: 'SIMULATED spray' },
+] as const;
 
 export default function Lab() {
   const ref = useRef<Simulation | null>(null);
@@ -68,21 +100,39 @@ export default function Lab() {
   const sim = ref.current;
 
   const [, update] = useState(0);
-  const [tab, setTab] = useState<'mission' | 'kanmani' | 'models'>('mission');
+  const repaint = useCallback(() => update((n) => n + 1), []);
+
+  const [viewMode, setViewMode] = useState<'3d' | 'map' | 'camera'>('3d');
   const [rate, setRate] = useState(1);
   const [error, setError] = useState('');
   const [health, setHealth] = useState<InferenceHealth | null>(null);
+  const [benchmark, setBenchmark] = useState<BenchmarkReport | null>(null);
   const [samples, setSamples] = useState<PublicSample[]>([]);
   const [chosenSample, setChosenSample] = useState<string>('');
+  const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(null);
   const [inferBusy, setInferBusy] = useState(false);
-  const [autoSpeak, setAutoSpeak] = useState(false);
-  const [voiceNote, setVoiceNote] = useState('Text fallback ready (click Speak or enable Auto-voice)');
-  const lastSpokenStage = useRef<string>('');
-  const repaint = useCallback(() => update((n) => n + 1), []);
 
-  const refreshInference = useCallback(async () => {
-    const h = await checkInferenceHealth();
+  // Unified FastAPI WebSocket bridge state
+  const [wsConnected, setWsConnected] = useState(false);
+  const [bridgeState, setBridgeState] = useState<BridgeStateSnapshot | null>(null);
+  const wsClientRef = useRef<KanmaniWsClient | null>(null);
+  const [camTick, setCamTick] = useState(0);
+
+  // Kanmani Audio Player state
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [audioBusy, setAudioBusy] = useState(false);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [voiceEngineStatus, setVoiceEngineStatus] = useState(
+    'Ready · Neural TTS (/api/speak) + Web Speech fallback'
+  );
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const lastSpokenKeyRef = useRef<string>('');
+  const lastSyncRef = useRef<number>(0);
+
+  const refreshBackend = useCallback(async () => {
+    const [h, bm] = await Promise.all([checkInferenceHealth(), fetchBenchmarkMetrics()]);
     setHealth(h);
+    if (bm) setBenchmark(bm);
     if (h && h.status === 'ok') {
       const list = await fetchPublicSamples();
       setSamples(list);
@@ -95,9 +145,30 @@ export default function Lab() {
   }, []);
 
   useEffect(() => {
-    void refreshInference();
-  }, [refreshInference]);
+    void refreshBackend();
+    const client = new KanmaniWsClient(
+      (snap) => {
+        setBridgeState(snap);
+        if (snap.benchmark) setBenchmark(snap.benchmark);
+      },
+      (connected) => setWsConnected(connected)
+    );
+    wsClientRef.current = client;
+    client.connect();
+    return () => {
+      client.close();
+      wsClientRef.current = null;
+    };
+  }, [refreshBackend]);
 
+  // Refresh Gazebo live camera frame while viewing Camera tab & Gazebo camera is active
+  useEffect(() => {
+    if (viewMode !== 'camera' || !bridgeState?.rover?.cameraReady) return;
+    const id = setInterval(() => setCamTick((t) => t + 1), 650);
+    return () => clearInterval(id);
+  }, [viewMode, bridgeState?.rover?.cameraReady]);
+
+  // Fixed-timestep browser simulation loop + throttled telemetry sync to /ws/kanmani
   useEffect(() => {
     let previous = performance.now(),
       acc = 0,
@@ -113,37 +184,202 @@ export default function Lab() {
       if (now - paint >= 100) {
         repaint();
         paint = now;
+        if (sim.active && wsClientRef.current && now - lastSyncRef.current >= 450) {
+          lastSyncRef.current = now;
+          wsClientRef.current.send({
+            type: 'sync_telemetry',
+            data: {
+              phase: sim.phase,
+              x: sim.position.x,
+              y: sim.position.z,
+              z: sim.position.z,
+              yaw: Math.PI / 2 - sim.heading,
+              distance: sim.distance,
+              target: sim.target,
+              moistureIndexSimulated: sim.observedMoisture,
+              batchPct: sim.batch,
+              dosePct: sim.dose,
+              confirmationGranted: sim.confirmationGranted,
+              events: sim.events.slice(-10).map((e) => ({ time: fmtTime(e.time), message: e.message })),
+            },
+          });
+        }
       }
     }, 16);
     return () => clearInterval(id);
   }, [rate, sim, repaint]);
 
-  const kanmaniReport = sim.getKanmaniReport();
+  const gazeboLive = Boolean(bridgeState?.gazeboConnected);
 
-  useEffect(() => {
-    const key = `${sim.phase}:${sim.diagnosis?.predictedClass ?? ''}:${sim.confirmationGranted}`;
-    if (autoSpeak && sim.phase !== 'idle' && lastSpokenStage.current !== key) {
-      lastSpokenStage.current = key;
-      const status = speakKanmaniReport(kanmaniReport);
-      setVoiceNote(status.voiceUsed);
+  const gazeboMirror: GazeboLiveMirror | null = useMemo(() => {
+    if (!gazeboLive || !bridgeState) return null;
+    return {
+      connected: true,
+      x: bridgeState.rover.x,
+      y: bridgeState.rover.y,
+      yaw: bridgeState.rover.yaw,
+      target: bridgeState.rover.target,
+      phase: bridgeState.rover.phase,
+      plannedPath: bridgeState.rover.plannedPath || [],
+    };
+  }, [gazeboLive, bridgeState]);
+
+  // Unified display metrics (prioritizes live Gazebo when connected, else browser 3D simulation)
+  const localReport = sim.getKanmaniReport();
+  const activeReport =
+    gazeboLive && bridgeState?.kanmani ? bridgeState.kanmani : localReport;
+
+  const activeStageKey = useMemo(() => {
+    if (gazeboLive && bridgeState) return bridgeState.stage;
+    const phaseMap: Record<string, string> = {
+      idle: 'IDLE',
+      outbound: 'FIELD_SCAN',
+      scanning: 'FIELD_SCAN',
+      analyzing: 'DISEASE_DETECTION',
+      returning: 'RETURN_TO_CAMP',
+      awaiting_confirmation: 'RETURN_TO_CAMP',
+      mixing: 'MEDICINE_PREP',
+      delivering: 'DEPLOY_TREATMENT',
+      treating: 'DEPLOY_TREATMENT',
+      complete: 'MISSION_COMPLETE',
+      stopped: 'EMERGENCY_STOP',
+    };
+    return phaseMap[sim.phase] || 'IDLE';
+  }, [gazeboLive, bridgeState, sim.phase]);
+
+  const activeStageIdx = FIVE_STAGES.findIndex((s) => s.key === activeStageKey);
+
+  // Unified diagnosis card source (live FastAPI prediction from browser OR Gazebo inspection OR synthetic)
+  const livePred = bridgeState?.prediction ?? sim.pendingLivePrediction;
+  const diag = sim.diagnosis;
+
+  const classicalView = useMemo(() => {
+    if (livePred) {
+      return {
+        source: 'Live PlantVillage ResNet18',
+        clsEn: livePred.classical.displayNameEn,
+        clsKn: livePred.classical.displayNameKn,
+        confidence: livePred.classical.confidence,
+        latencyMs: livePred.classical.latencyMs,
+        probs: livePred.classical.probabilities,
+      };
     }
-  }, [autoSpeak, kanmaniReport, sim.phase, sim.diagnosis?.predictedClass, sim.confirmationGranted]);
+    if (diag) {
+      return {
+        source: diag.source === 'live-plantvillage' ? 'Live PlantVillage ResNet18' : 'Synthetic Fixture',
+        clsEn: labelForClass(diag.classicalClass, 'en'),
+        clsKn: labelForClass(diag.classicalClass, 'kn'),
+        confidence: diag.classicalScore,
+        latencyMs: diag.classicalLatencyMs,
+        probs: null,
+      };
+    }
+    return null;
+  }, [livePred, diag]);
 
-  const handleSpeakNow = () => {
-    const status = speakKanmaniReport(kanmaniReport);
-    setVoiceNote(status.voiceUsed);
+  const quantumView = useMemo(() => {
+    if (livePred) {
+      return {
+        source: 'Live 4-Qubit PennyLane VQC',
+        clsEn: livePred.quantum.displayNameEn,
+        clsKn: livePred.quantum.displayNameKn,
+        confidence: livePred.quantum.confidence,
+        latencyMs: livePred.quantum.latencyMs,
+        probs: livePred.quantum.probabilities,
+      };
+    }
+    if (diag) {
+      return {
+        source: diag.source === 'live-plantvillage' ? 'Live 4-Qubit PennyLane VQC' : 'Synthetic Fixture',
+        clsEn: labelForClass(diag.quantumClass, 'en'),
+        clsKn: labelForClass(diag.quantumClass, 'kn'),
+        confidence: diag.quantumScore,
+        latencyMs: diag.quantumLatencyMs,
+        probs: null,
+      };
+    }
+    return null;
+  }, [livePred, diag]);
+
+  const agreementStatus = livePred?.agreement ?? diag?.agreement ?? null;
+  const uncertaintyReason = livePred?.uncertaintyReason ?? diag?.uncertaintyReason ?? null;
+
+  const setLang = (lang: KanmaniLang) => {
+    sim.kanmaniLang = lang;
+    wsClientRef.current?.send({ type: 'set_config', lang, voice: sim.kanmaniVoice });
+    repaint();
   };
+
+  const setVoice = (voice: KanmaniVoice) => {
+    sim.kanmaniVoice = voice;
+    wsClientRef.current?.send({ type: 'set_config', lang: sim.kanmaniLang, voice });
+    repaint();
+  };
+
+  const playKanmaniAudio = useCallback(
+    async (spokenText: string, lang: KanmaniLang, voice: KanmaniVoice) => {
+      setAudioBusy(true);
+      try {
+        const neural = await fetchKanmaniAudioBlob(spokenText, lang, voice);
+        if (neural) {
+          setAudioUrl((prev) => {
+            if (prev) URL.revokeObjectURL(prev);
+            return neural.url;
+          });
+          setVoiceEngineStatus(`Neural TTS · ${neural.voiceId}`);
+          setTimeout(() => {
+            void audioElRef.current?.play().catch(() => {});
+          }, 40);
+          return;
+        }
+        // Seamless offline Web Speech API fallback
+        const res = speakKanmaniReport({
+          stage: 'STAGE_3_RETURN_TO_CAMP',
+          lang,
+          voice,
+          persona: voice === 'FEMALE' ? 'Kanmani (Female)' : 'Field Operator (Male)',
+          displayText: spokenText,
+          spokenText,
+          spokenLangCode: lang === 'en' ? 'en-IN' : 'kn-IN',
+          actionBlock: {
+            state: 'STAGE_3_RETURN_TO_CAMP',
+            voice,
+            lang: lang === 'kn' ? 'kn' : 'en',
+            disease: '[AWAITING_TELEMETRY]',
+            action: 'SPEAK',
+          },
+        });
+        setVoiceEngineStatus(`Web Speech fallback · ${res.voiceUsed}`);
+      } finally {
+        setAudioBusy(false);
+      }
+    },
+    []
+  );
+
+  // Auto-speak when stage transitions
+  useEffect(() => {
+    const key = `${activeStageKey}:${activeReport.actionBlock.disease}:${activeReport.actionBlock.action}`;
+    if (autoSpeak && activeStageKey !== 'IDLE' && lastSpokenKeyRef.current !== key) {
+      lastSpokenKeyRef.current = key;
+      void playKanmaniAudio(activeReport.spokenText, sim.kanmaniLang, sim.kanmaniVoice);
+    }
+  }, [autoSpeak, activeStageKey, activeReport, sim.kanmaniLang, sim.kanmaniVoice, playKanmaniAudio]);
 
   const handleRunLiveSample = async () => {
     if (!chosenSample) return;
     setError('');
     setInferBusy(true);
+    setUploadedPreviewUrl(null);
     try {
-      const pred = await predictSampleById(chosenSample, sim.target, sim.kanmaniLang, sim.kanmaniVoice);
+      const pred = await predictSampleById(
+        chosenSample,
+        sim.target,
+        sim.kanmaniLang,
+        sim.kanmaniVoice
+      );
       sim.queueLivePrediction(pred);
-      if (!sim.active) {
-        sim.start();
-      }
+      if (!sim.active) sim.start();
       repaint();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Live PlantVillage inference failed.');
@@ -158,17 +394,30 @@ export default function Lab() {
     if (!file) return;
     setError('');
     setInferBusy(true);
+    const localPreview = URL.createObjectURL(file);
+    setUploadedPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return localPreview;
+    });
     try {
       const pred = await predictUploadedImage(file, sim.target, sim.kanmaniLang, sim.kanmaniVoice);
       sim.queueLivePrediction(pred);
-      if (!sim.active) {
-        sim.start();
-      }
+      if (!sim.active) sim.start();
       repaint();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Uploaded leaf inference failed.');
     } finally {
       setInferBusy(false);
+    }
+  };
+
+  const handleGazeboCommand = async (mode: 'inspect' | 'start' | 'stop') => {
+    setError('');
+    try {
+      const res = await triggerGazeboMission(mode);
+      if (!res.ok) setError(`Gazebo controller: ${res.detail}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to reach Gazebo bridge.');
     }
   };
 
@@ -178,19 +427,13 @@ export default function Lab() {
         JSON.stringify(
           {
             schemaVersion: '1.0',
-            provenance:
-              sim.diagnosis?.source === 'live-plantvillage'
-                ? 'Live PlantVillage ResNet18 + 4-qubit PennyLane VQC inference with SIMULATED rover & inert formulation'
-                : 'Synthetic browser fixture mode; no real chemicals',
-            modelVersion: health?.classicalModelVersion ?? models.version,
-            target: sim.target,
-            phase: sim.phase,
-            moistureIndexSimulated: sim.observedMoisture,
-            observation: sim.observation,
-            diagnosis: sim.diagnosis,
-            kanmaniReport,
-            formula: `${sim.diagnosis?.formulaCode ?? 'SIM-A'}: SIMULATED inert virtual carrier + marker units; no real chemical`,
-            events: sim.events,
+            telemetrySource: gazeboLive ? 'gazebo-live' : 'browser-sim',
+            target: gazeboLive ? bridgeState?.rover.target : sim.target,
+            stage: activeStageKey,
+            prediction: livePred,
+            benchmark,
+            kanmaniReport: activeReport,
+            events: gazeboLive ? bridgeState?.events : sim.events,
           },
           null,
           2
@@ -201,94 +444,373 @@ export default function Lab() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'agrosense-kanmani-mission.json';
+    a.download = 'kanmani-agrosense-mission.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const liveOnline = health?.status === 'ok';
+  const roverX = gazeboLive && bridgeState ? bridgeState.rover.x : sim.position.x;
+  const roverZ = gazeboLive && bridgeState ? bridgeState.rover.y : sim.position.z;
+  const roverYawDeg =
+    gazeboLive && bridgeState
+      ? Math.round((bridgeState.rover.yaw * 180) / Math.PI)
+      : Math.round(((Math.PI / 2 - sim.heading) * 180) / Math.PI);
+  const activeBatchPct = gazeboLive && bridgeState ? bridgeState.batchPct : sim.batch;
+  const activeDosePct = gazeboLive && bridgeState ? bridgeState.dosePct : sim.dose;
+  const activeEvents =
+    gazeboLive && bridgeState?.events?.length
+      ? bridgeState.events
+      : sim.events.map((e) => ({ time: fmtTime(e.time), message: e.message }));
+
+  const activeSampleId =
+    bridgeState?.sample?.sampleId || livePred?.sampleId || chosenSample || null;
+  const sampleImageSrc = uploadedPreviewUrl
+    ? uploadedPreviewUrl
+    : liveOnline && activeSampleId
+      ? `${DEFAULT_INFERENCE_URL}/v1/samples/${activeSampleId}/image`
+      : null;
 
   return (
-    <main>
-      <header>
-        <a className="brand" href="/" aria-label="AgroSense home">
-          <span>
-            <Leaf size={23} />
-          </span>
-          agrosense<span className="brand-sub"> / simulation lab · Kanmani (ಕಣ್ಮಣಿ)</span>
-        </a>
-        <div className="header-right">
-          <span className={liveOnline ? 'local-dot' : 'offline-dot'} />
-          {liveOnline ? `Live FastAPI (${health.modelMode})` : 'Fixture mode (FastAPI offline)'}
-          <button
-            className="quiet small-btn"
-            onClick={() => void refreshInference()}
-            title={`Check ${DEFAULT_INFERENCE_URL}/health`}
-          >
-            <RefreshCw size={12} /> Sync
-          </button>
-          <span className="pill">SIMULATED ROVER</span>
+    <main className="cc-root">
+      {/* ── TOP CONTROL BAR ── */}
+      <header className="cc-topbar">
+        <div className="cc-brand-group">
+          <a className="cc-brand" href="/" aria-label="Kanmani AgroSense home">
+            <span className="cc-logo-mark">
+              <Leaf size={20} />
+            </span>
+            <div>
+              <strong>
+                Kanmani <span className="cc-kn-mark">ಕಣ್ಮಣಿ</span>
+              </strong>
+              <span className="cc-brand-sub">AgroSense Autonomous Robotics Command Center</span>
+            </div>
+          </a>
+        </div>
+
+        <div className="cc-bar-controls">
+          <div className="seg-group" role="group" aria-label="Language toggle">
+            {(['en', 'kn', 'both'] as const).map((code) => (
+              <button
+                key={code}
+                className={sim.kanmaniLang === code ? 'seg active' : 'seg'}
+                onClick={() => setLang(code)}
+                aria-pressed={sim.kanmaniLang === code}
+              >
+                {code === 'en' ? 'English' : code === 'kn' ? 'ಕನ್ನಡ' : 'EN + KN'}
+              </button>
+            ))}
+          </div>
+
+          <div className="seg-group" role="group" aria-label="Voice gender switch">
+            <button
+              className={sim.kanmaniVoice === 'FEMALE' ? 'seg active' : 'seg'}
+              onClick={() => setVoice('FEMALE')}
+              aria-pressed={sim.kanmaniVoice === 'FEMALE'}
+            >
+              Female · Kanmani
+            </button>
+            <button
+              className={sim.kanmaniVoice === 'MALE' ? 'seg active' : 'seg'}
+              onClick={() => setVoice('MALE')}
+              aria-pressed={sim.kanmaniVoice === 'MALE'}
+            >
+              Male · Operator
+            </button>
+          </div>
+
+          <div className="cc-badges">
+            <span className={`status-chip ${wsConnected ? 'chip-ok' : 'chip-warn'}`}>
+              {wsConnected ? <Wifi size={12} /> : <WifiOff size={12} />}
+              {wsConnected ? 'WS Live' : 'WS Offline'}
+            </span>
+            <span className={`status-chip ${gazeboLive ? 'chip-lime' : 'chip-neutral'}`}>
+              <Radio size={12} />
+              {gazeboLive ? 'Gazebo Rover Live' : 'Browser 3D Sim'}
+            </span>
+            <span className={`status-chip ${liveOnline ? 'chip-ok' : 'chip-warn'}`}>
+              {liveOnline ? 'PlantVillage ML' : 'Fixture Mode'}
+            </span>
+            <button
+              className="quiet small-btn"
+              onClick={() => void refreshBackend()}
+              title="Re-sync FastAPI & PlantVillage catalog"
+            >
+              <RefreshCw size={12} />
+            </button>
+          </div>
         </div>
       </header>
 
-      <section className="title-row">
+      {/* ── HERO HEADING + QUICK ACTIONS ── */}
+      <section className="cc-hero">
         <div>
-          <h1>From field scan to verified care.</h1>
+          <h1>
+            Precision Field <em>Intelligence</em> &amp; Autonomous Rover Control.
+          </h1>
           <p>
-            Kanmani (ಕಣ್ಮಣಿ) closed-loop 5-stage rover with Classical CNN vs. 4-qubit Quantum VQC
-            comparison.
+            Closed-loop 5-stage crop workflow connecting Gazebo Harmonic physics, PlantVillage
+            Classical CNN vs. 4-qubit PennyLane VQC inference, and bilingual Kannada/English voice
+            reporting.
           </p>
         </div>
-        <div className="title-actions">
-          <button className="quiet" onClick={handleSpeakNow}>
-            <Volume2 size={15} /> Speak ({sim.kanmaniLang.toUpperCase()})
+        <div className="cc-hero-actions">
+          <button
+            className="lime-btn"
+            disabled={audioBusy}
+            onClick={() =>
+              void playKanmaniAudio(activeReport.spokenText, sim.kanmaniLang, sim.kanmaniVoice)
+            }
+          >
+            <Volume2 size={15} /> {audioBusy ? 'Synthesizing…' : 'Speak Report'}
           </button>
           <button className="quiet" onClick={exportRun}>
-            <Download size={15} /> Export run
+            <Download size={15} /> Export JSON
           </button>
         </div>
       </section>
 
-      <div className="workspace">
-        <section className="field-panel">
-          <div className="field-top">
-            <div>
-              <span className="live-dot" /> FIELD A{' '}
-              <span className="muted">
-                / Tomato · 24 plants · {liveOnline ? 'PlantVillage Live Inference' : 'Synthetic Fixture'}
-              </span>
+      {/* ── 5-STAGE AUTONOMOUS MISSION TIMELINE ── */}
+      <section className="cc-timeline-card" aria-label="Autonomous 5-stage mission pipeline">
+        <div className="cc-timeline-head">
+          <div>
+            <span className="eyebrow">CLOSED-LOOP PIPELINE</span>
+            <h2>5-Stage Autonomous Mission Timeline</h2>
+          </div>
+          <div className="cc-progress-pills">
+            <span>
+              <FlaskConical size={13} /> Mix (SIMULATED):{' '}
+              <strong>{activeBatchPct.toFixed(0)}%</strong>
+            </span>
+            <span>
+              <Activity size={13} /> Dispense (SIMULATED):{' '}
+              <strong>{activeDosePct.toFixed(0)}%</strong>
+            </span>
+          </div>
+        </div>
+        <ol className="cc-stepper">
+          {FIVE_STAGES.map((st, idx) => {
+            const done = activeStageKey === 'MISSION_COMPLETE' || (activeStageIdx > idx && activeStageIdx >= 0);
+            const active = activeStageKey === st.key;
+            return (
+              <li
+                key={st.key}
+                className={done ? 'step-item done' : active ? 'step-item active' : 'step-item'}
+              >
+                <span className="step-badge">{done ? <Check size={13} /> : st.num}</span>
+                <div>
+                  <strong>{st.title}</strong>
+                  <small>{st.sub}</small>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      {error && (
+        <div className="error-banner" role="alert">
+          <AlertTriangle size={15} /> {error}
+        </div>
+      )}
+
+      {/* ── MAIN WORKSPACE: SIMULATION VIEWPORT + DATASET & GAZEBO PANEL ── */}
+      <div className="cc-main-grid">
+        <section className="cc-card viewport-card">
+          <div className="cc-card-head">
+            <div className="view-tabs" role="tablist" aria-label="Simulation views">
+              <button
+                className={viewMode === '3d' ? 'vtab active' : 'vtab'}
+                onClick={() => setViewMode('3d')}
+              >
+                <CubeIcon size={14} /> 3D Rover Field
+              </button>
+              <button
+                className={viewMode === 'map' ? 'vtab active' : 'vtab'}
+                onClick={() => setViewMode('map')}
+              >
+                <MapIcon size={14} /> 2D LiDAR &amp; Route Map
+              </button>
+              <button
+                className={viewMode === 'camera' ? 'vtab active' : 'vtab'}
+                onClick={() => setViewMode('camera')}
+              >
+                <Camera size={14} /> Gazebo RGB &amp; Dataset Leaf
+              </button>
             </div>
-            <span>3D simulation · Stage: {sim.kanmaniStage()}</span>
+            <span className="muted-tag">
+              {gazeboLive
+                ? `Gazebo Physical Pose · LiDAR ${bridgeState?.rover.scanCount ?? 0} scans · ${bridgeState?.rover.replans ?? 0} replans`
+                : 'Browser 3D Kinematics · Field A (24 Tomato Plants)'}
+            </span>
           </div>
 
-          <div className="viewport">
-            <ViewBoundary>
-              <Scene
-                sim={sim}
-                onSelect={(id) => {
-                  sim.select(id);
-                  repaint();
-                }}
-              />
-            </ViewBoundary>
-            <div className="map-caption">
-              <span className="map-key" /> Selected plant <span className="route-key" /> Planned
-              route
+          <div className="cc-viewport-stage">
+            {viewMode === '3d' && (
+              <ViewBoundary>
+                <Scene
+                  sim={sim}
+                  gazebo={gazeboMirror}
+                  onSelect={(id) => {
+                    sim.select(id);
+                    repaint();
+                  }}
+                />
+              </ViewBoundary>
+            )}
+
+            {viewMode === 'map' && (
+              <div className="lidar-map-wrap">
+                <svg viewBox="-15 -10 30 20" role="img" aria-label="2D rover field and LiDAR map">
+                  <rect x="-15" y="-10" width="30" height="20" fill="#dbe4d5" />
+                  <rect x="-13" y="-3.5" width="6" height="7" rx=".4" fill="#b7c8bc" />
+                  <rect x="-12.5" y="-3" width="3" height="2" rx=".2" fill="#204d34" />
+                  <text x="-12.3" y="-1.7" fontSize=".58" fill="#ffffff" fontWeight="600">
+                    BASE CAMP
+                  </text>
+                  {sim.plants.map((p) => {
+                    const isTarget =
+                      p.id === (gazeboLive && bridgeState ? bridgeState.rover.target : sim.target);
+                    return (
+                      <g key={p.id} onClick={() => { sim.select(p.id); repaint(); }} style={{ cursor: 'pointer' }}>
+                        <circle
+                          cx={p.x}
+                          cy={p.z}
+                          r={isTarget ? 0.44 : 0.3}
+                          fill={p.treated ? '#2e8b57' : isTarget ? '#b5e446' : '#4a7a56'}
+                          stroke={isTarget ? '#173828' : 'none'}
+                          strokeWidth=".09"
+                        />
+                      </g>
+                    );
+                  })}
+                  {gazeboLive && (
+                    <rect x="-6.32" y="-3.32" width=".65" height=".65" fill="#855a2b" />
+                  )}
+                  {(bridgeState?.rover.lidar || []).map(([lx, ly], idx) => (
+                    <circle key={idx} cx={lx} cy={ly} r=".08" fill="#0d8a8c" opacity=".8" />
+                  ))}
+                  {((gazeboLive && bridgeState?.rover.plannedPath?.length)
+                    ? bridgeState.rover.plannedPath
+                    : sim.path.map((p) => [p.x, p.z])
+                  ).length > 0 && (
+                    <polyline
+                      fill="none"
+                      stroke="#e18f26"
+                      strokeWidth=".14"
+                      points={
+                        gazeboLive && bridgeState?.rover.plannedPath?.length
+                          ? bridgeState.rover.plannedPath.map((p) => p.join(',')).join(' ')
+                          : [[sim.position.x, sim.position.z], ...sim.path.map((p) => [p.x, p.z])]
+                              .map((p) => p.join(','))
+                              .join(' ')
+                      }
+                    />
+                  )}
+                  <g transform={`translate(${roverX},${roverZ}) rotate(${roverYawDeg})`}>
+                    <rect
+                      x="-.55"
+                      y="-.4"
+                      width="1.1"
+                      height=".8"
+                      rx=".12"
+                      fill="#ffffff"
+                      stroke="#173828"
+                      strokeWidth=".1"
+                    />
+                    <path d="M .18 -.22 L .52 0 L .18 .22" fill="none" stroke="#173828" strokeWidth=".12" />
+                  </g>
+                </svg>
+              </div>
+            )}
+
+            {viewMode === 'camera' && (
+              <div className="camera-split">
+                <div className="cam-pane">
+                  <span className="eyebrow">LIVE GAZEBO RGB CAMERA (/kanmani/camera)</span>
+                  {gazeboLive && bridgeState?.rover.cameraReady ? (
+                    <img
+                      src={`${DEFAULT_INFERENCE_URL}/v1/gazebo/camera.jpg?t=${camTick}`}
+                      alt="Live Gazebo rover RGB camera frame"
+                    />
+                  ) : (
+                    <div className="cam-placeholder">
+                      Gazebo RGB camera offline. Start <code>python3 simulation-lab/gazebo/run.py</code>{' '}
+                      to stream live 640×480 rover vision frames here.
+                    </div>
+                  )}
+                  <small>
+                    Rendered Gazebo simulator view (domain unvalidated for real agronomic diagnosis).
+                  </small>
+                </div>
+                <div className="cam-pane">
+                  <span className="eyebrow">REAL PLANTVILLAGE HELD-OUT SAMPLE (UNLABELED)</span>
+                  {sampleImageSrc ? (
+                    <img src={sampleImageSrc} alt="Selected real PlantVillage tomato leaf sample" />
+                  ) : (
+                    <div className="cam-placeholder">
+                      Start FastAPI inference on :8000 to preview real held-out PlantVillage images.
+                    </div>
+                  )}
+                  <small>
+                    Sample ID: <strong>{activeSampleId || 'None selected'}</strong> · Ground-truth
+                    label withheld from inference.
+                  </small>
+                </div>
+              </div>
+            )}
+
+            {/* Floating Glass Telemetry Overlay inspired by agrisensrefernce.mp4 */}
+            <div className="glass-hud">
+              <div className="hud-top">
+                <span className="live-dot" />
+                <strong>{gazeboLive ? 'Gazebo Physical Rover' : 'Kanmani AS-01'}</strong>
+                <span className="hud-target">{gazeboLive ? bridgeState?.rover.target : sim.target}</span>
+              </div>
+              <div className="hud-grid">
+                <div>
+                  <small>COORDS</small>
+                  <strong>
+                    {roverX.toFixed(2)}, {roverZ.toFixed(2)} m
+                  </strong>
+                </div>
+                <div>
+                  <small>HEADING</small>
+                  <strong>{roverYawDeg}°</strong>
+                </div>
+                <div>
+                  <small>{gazeboLive ? 'CLEARANCE' : 'MOISTURE (SIM)'}</small>
+                  <strong>
+                    {gazeboLive
+                      ? `${(bridgeState?.rover.frontClearance ?? 15).toFixed(2)} m`
+                      : sim.observedMoisture !== null
+                        ? sim.observedMoisture.toFixed(2)
+                        : '—'}
+                  </strong>
+                </div>
+              </div>
+              <div className="hud-phase">
+                {gazeboLive && bridgeState
+                  ? bridgeState.rover.phase
+                  : sim.paused
+                    ? 'Paused'
+                    : labels[sim.phase]}
+              </div>
             </div>
-            <div className="map-help">Drag to orbit · Scroll to zoom · Click a plant</div>
           </div>
 
           {sim.phase === 'awaiting_confirmation' && (
             <div className="confirm-banner" role="alert">
               <div>
                 <strong>
-                  <ShieldCheck size={16} /> Stage 3/4 Operator Confirmation Required
+                  <ShieldCheck size={16} /> Stage 3/4 Explicit Operator Confirmation Required
                 </strong>
                 <p>
                   Docked at Base Camp. Assessment:{' '}
                   <strong>{labelForClass(sim.diagnosis?.predictedClass, 'en')}</strong> (
-                  {labelForClass(sim.diagnosis?.predictedClass, 'kn')}). Confirm before preparing
-                  SIMULATED inert mix {sim.diagnosis?.formulaCode ?? 'SIM-A'}?
+                  {labelForClass(sim.diagnosis?.predictedClass, 'kn')}). Authorize SIMULATED inert
+                  mix {sim.diagnosis?.formulaCode ?? 'SIM-A'}?
                 </p>
               </div>
               <div className="confirm-actions">
@@ -296,6 +818,7 @@ export default function Lab() {
                   className="primary"
                   onClick={() => {
                     sim.confirmTreatment();
+                    wsClientRef.current?.send({ type: 'confirm_treatment' });
                     repaint();
                   }}
                 >
@@ -305,6 +828,7 @@ export default function Lab() {
                   className="quiet"
                   onClick={() => {
                     sim.withholdTreatment();
+                    wsClientRef.current?.send({ type: 'withhold_treatment' });
                     repaint();
                   }}
                 >
@@ -314,69 +838,64 @@ export default function Lab() {
             </div>
           )}
 
-          <div className="rover-strip">
-            <div className="rover-id">
-              <Tractor size={26} />
-              <div>
-                <strong>AS–01</strong>
-                <span>Four-wheel research rover</span>
-              </div>
-            </div>
-            <div>
-              <small>MISSION TIME</small>
-              <strong>{fmtTime(sim.time)}</strong>
-            </div>
-            <div>
-              <small>DISTANCE</small>
-              <strong>
-                {sim.distance.toFixed(1)} <em>m</em>
-              </strong>
-            </div>
-            <div>
-              <small>MOISTURE (SIM)</small>
-              <strong>
-                {sim.observedMoisture !== null ? sim.observedMoisture.toFixed(2) : '—'}
-              </strong>
-            </div>
-            <div>
-              <small>STATUS</small>
-              <strong className="status">{sim.paused ? 'Paused' : labels[sim.phase]}</strong>
-            </div>
-          </div>
+          {/* Unified Rover Action Bar */}
+          <div className="cc-controls-bar">
+            {gazeboLive ? (
+              <>
+                <button className="primary" onClick={() => void handleGazeboCommand('inspect')}>
+                  <Camera size={15} /> Gazebo: Inspect 3 Plants (Live ML)
+                </button>
+                <button className="quiet" onClick={() => void handleGazeboCommand('start')}>
+                  <Tractor size={15} /> Gazebo: Treatment Demo
+                </button>
+                <button className="stop" onClick={() => void handleGazeboCommand('stop')}>
+                  <Square size={14} /> Stop Gazebo
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  className="primary"
+                  disabled={sim.active || inferBusy || !liveOnline || !chosenSample}
+                  onClick={() => void handleRunLiveSample()}
+                >
+                  <Play size={15} /> {inferBusy ? 'Running ML…' : 'Start PlantVillage Mission'}
+                </button>
+                <button
+                  className="quiet"
+                  disabled={sim.active}
+                  onClick={() => {
+                    sim.queueLivePrediction(null);
+                    sim.start();
+                    repaint();
+                  }}
+                >
+                  Fixture Mission
+                </button>
+                <button
+                  className="quiet"
+                  disabled={!sim.active || sim.phase === 'awaiting_confirmation'}
+                  onClick={() => {
+                    sim.paused = !sim.paused;
+                    repaint();
+                  }}
+                >
+                  {sim.paused ? <Play size={15} /> : <Pause size={15} />}{' '}
+                  {sim.paused ? 'Resume' : 'Pause'}
+                </button>
+                <button
+                  className="stop"
+                  disabled={!sim.active}
+                  onClick={() => {
+                    sim.stop();
+                    repaint();
+                  }}
+                >
+                  <Square size={14} /> Stop
+                </button>
+              </>
+            )}
 
-          <div className="controls">
-            <button
-              className="primary"
-              disabled={sim.active}
-              onClick={() => {
-                sim.queueLivePrediction(null);
-                sim.start();
-                repaint();
-              }}
-            >
-              <Play size={16} /> {sim.phase === 'idle' ? 'Start fixture mission' : 'Run again'}
-            </button>
-            <button
-              className="quiet"
-              disabled={!sim.active || sim.phase === 'awaiting_confirmation'}
-              onClick={() => {
-                sim.paused = !sim.paused;
-                repaint();
-              }}
-            >
-              {sim.paused ? <Play size={16} /> : <Pause size={16} />}{' '}
-              {sim.paused ? 'Resume' : 'Pause'}
-            </button>
-            <button
-              className="stop"
-              disabled={!sim.active}
-              onClick={() => {
-                sim.stop();
-                repaint();
-              }}
-            >
-              <Square size={14} /> Stop
-            </button>
             <label className="speed">
               Speed
               <select
@@ -392,7 +911,7 @@ export default function Lab() {
               </select>
             </label>
             <button
-              aria-label="Reset simulation"
+              aria-label="Reset browser simulation"
               title="Reset simulation"
               className="icon-button"
               onClick={() => {
@@ -401,117 +920,84 @@ export default function Lab() {
                 repaint();
               }}
             >
-              <RotateCcw size={17} />
+              <RotateCcw size={16} />
             </button>
           </div>
         </section>
 
-        <aside>
-          <nav aria-label="Inspector tabs">
-            <button
-              aria-pressed={tab === 'mission'}
-              className={tab === 'mission' ? 'active' : ''}
-              onClick={() => setTab('mission')}
-            >
-              Mission
-            </button>
-            <button
-              aria-pressed={tab === 'kanmani'}
-              className={tab === 'kanmani' ? 'active' : ''}
-              onClick={() => setTab('kanmani')}
-            >
-              Kanmani
-            </button>
-            <button
-              aria-pressed={tab === 'models'}
-              className={tab === 'models' ? 'active' : ''}
-              onClick={() => setTab('models')}
-            >
-              AI / QML
-            </button>
-          </nav>
-
-          {tab === 'mission' && (
-            <div className="inspector">
-              <div className="section-heading">
-                <h2>Mission setup</h2>
-                <span className="tag">{liveOnline ? 'LIVE ML' : 'FIXTURE'}</span>
+        {/* ── RIGHT SIDEBAR: DATASET SAMPLE + KANMANI AUDIO COMMANDER ── */}
+        <aside className="cc-side-stack">
+          {/* Real PlantVillage Sample Preview Card */}
+          <section className="cc-card pad">
+            <div className="section-heading">
+              <div>
+                <span className="eyebrow">REAL CROP DATASET</span>
+                <h2>PlantVillage Sample Preview</h2>
               </div>
+              <span className="tag">{liveOnline ? `${samples.length} TEST` : 'OFFLINE'}</span>
+            </div>
 
-              <label className="field-label">
-                Target plant
-                <select
-                  value={sim.target}
-                  disabled={sim.active}
-                  onChange={(e) => {
-                    sim.select(e.target.value);
-                    repaint();
-                  }}
-                >
-                  {sim.plants.map((p) => (
-                    <option value={p.id} key={p.id}>
-                      {p.id} · Row {Math.floor((Number(p.id.slice(2)) - 1) / 6) + 1}
-                      {p.treated ? ' · Treated' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <div className="sample-row">
+              {sampleImageSrc ? (
+                <img className="sample-thumb" src={sampleImageSrc} alt="Held-out PlantVillage tomato leaf" />
+              ) : (
+                <div className="sample-thumb empty-thumb">
+                  <Leaf size={22} />
+                </div>
+              )}
+              <div className="sample-meta">
+                <label className="field-label">
+                  Target plant
+                  <select
+                    value={sim.target}
+                    disabled={sim.active}
+                    onChange={(e) => {
+                      sim.select(e.target.value);
+                      repaint();
+                    }}
+                  >
+                    {sim.plants.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.id} · Row {Math.floor((Number(p.id.slice(2)) - 1) / 6) + 1}
+                        {p.treated ? ' · Treated' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-              {liveOnline && samples.length > 0 && (
-                <div className="live-box">
+                {liveOnline && samples.length > 0 && (
                   <label className="field-label">
-                    Real PlantVillage held-out test sample (unlabeled)
+                    Held-out sample ID (unlabeled)
                     <select
                       value={chosenSample}
                       disabled={sim.active || inferBusy}
-                      onChange={(e) => setChosenSample(e.target.value)}
+                      onChange={(e) => {
+                        setChosenSample(e.target.value);
+                        setUploadedPreviewUrl(null);
+                      }}
                     >
-                      {samples.slice(0, 30).map((s) => (
+                      {samples.slice(0, 40).map((s) => (
                         <option key={s.sampleId} value={s.sampleId}>
                           {s.sampleId} · {s.cropSpecies} ({s.width}×{s.height})
                         </option>
                       ))}
                     </select>
                   </label>
-                  <div className="live-actions">
-                    <button
-                      className="primary"
-                      disabled={sim.active || inferBusy || !chosenSample}
-                      onClick={() => void handleRunLiveSample()}
-                    >
-                      {inferBusy ? 'Inferring…' : 'Run live PlantVillage mission'}
-                    </button>
-                    <label className="quiet upload-label">
-                      <Upload size={14} /> Upload leaf
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        disabled={sim.active || inferBusy}
-                        onChange={(e) => void handleUploadLeaf(e)}
-                        hidden
-                      />
-                    </label>
-                  </div>
-                </div>
-              )}
+                )}
+              </div>
+            </div>
 
-              {!liveOnline && (
-                <label className="field-label">
-                  Offline fixture decision model
-                  <select
-                    disabled={sim.active}
-                    value={sim.selectedModel}
-                    onChange={(e) => {
-                      sim.selectedModel = e.target.value as 'classical' | 'quantum';
-                      repaint();
-                    }}
-                  >
-                    <option value="classical">Classical · logistic regression (synthetic)</option>
-                    <option value="quantum">Quantum · 4-qubit simulator (synthetic)</option>
-                  </select>
-                </label>
-              )}
-
+            <div className="sample-actions">
+              <label className="quiet upload-label">
+                <Upload size={14} /> Upload Leaf Image
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={!liveOnline || sim.active || inferBusy}
+                  onChange={(e) => void handleUploadLeaf(e)}
+                  hidden
+                />
+              </label>
               <label className="check-row">
                 <input
                   type="checkbox"
@@ -522,275 +1008,289 @@ export default function Lab() {
                     repaint();
                   }}
                 />
-                Require explicit operator confirmation at Base Camp
+                Confirm before Stage 4 mix
               </label>
-
-              <h2 className="journey-title">5-Stage Mission Loop</h2>
-              <ol className="journey">
-                {phases.map((p, i) => {
-                  const current = phases.indexOf(sim.phase);
-                  return (
-                    <li
-                      key={p}
-                      className={sim.phase === p ? 'current' : current > i ? 'done' : ''}
-                    >
-                      <span className="step">{current > i ? <Check size={12} /> : i + 1}</span>
-                      <span>{labels[p]}</span>
-                      {sim.phase === p && <Activity size={14} />}
-                    </li>
-                  );
-                })}
-              </ol>
-
-              <div className="formula">
-                <div>
-                  <FlaskConical size={18} />
-                  <strong>Camp formulation (SIMULATED)</strong>
-                  <span>{sim.diagnosis?.formulaCode ?? 'SIM-A'}</span>
-                </div>
-                <p>Fictional inert virtual carrier + marker units. No real chemicals.</p>
-                <div className="progress">
-                  <div style={{ width: `${sim.batch}%` }} />
-                </div>
-                <small>
-                  {sim.batch.toFixed(0)}% prepared · {sim.dose.toFixed(0)}% dispensed
-                </small>
-              </div>
             </div>
-          )}
+          </section>
 
-          {tab === 'kanmani' && (
-            <div className="inspector kanmani-panel">
-              <div className="section-heading">
-                <h2>Kanmani (ಕಣ್ಮಣಿ)</h2>
-                <span className="tag">{kanmaniReport.persona}</span>
+          {/* Kanmani Audio Player & Bilingual Report Card */}
+          <section className="cc-card pad kanmani-card">
+            <div className="section-heading">
+              <div>
+                <span className="eyebrow">VOICE COMMANDER</span>
+                <h2>Kanmani (ಕಣ್ಮಣಿ) Audio Player</h2>
               </div>
-
-              <div className="kanmani-controls">
-                <label className="field-label">
-                  Language
-                  <select
-                    value={sim.kanmaniLang}
-                    onChange={(e) => {
-                      sim.kanmaniLang = e.target.value as KanmaniLang;
-                      repaint();
-                    }}
-                  >
-                    <option value="en">English (en)</option>
-                    <option value="kn">ಕನ್ನಡ (kn)</option>
-                    <option value="both">Bilingual (en + kn)</option>
-                  </select>
-                </label>
-
-                <label className="field-label">
-                  Voice persona
-                  <select
-                    value={sim.kanmaniVoice}
-                    onChange={(e) => {
-                      sim.kanmaniVoice = e.target.value as KanmaniVoice;
-                      repaint();
-                    }}
-                  >
-                    <option value="FEMALE">[VOICE: FEMALE] Kanmani</option>
-                    <option value="MALE">[VOICE: MALE] Field Operator</option>
-                  </select>
-                </label>
-              </div>
-
-              <div className="voice-row">
-                <button className="primary" onClick={handleSpeakNow}>
-                  <Volume2 size={15} /> Speak report
-                </button>
-                <button
-                  className="quiet"
-                  onClick={() => setAutoSpeak((v) => !v)}
-                  aria-pressed={autoSpeak}
-                >
-                  {autoSpeak ? <Volume2 size={15} /> : <VolumeX size={15} />}{' '}
-                  {autoSpeak ? 'Auto-voice ON' : 'Auto-voice OFF'}
-                </button>
-              </div>
-              <small className="voice-note">TTS: {voiceNote}</small>
-
-              <div className="kanmani-transcript" aria-live="polite">
-                {kanmaniReport.displayText}
-              </div>
-
-              <div className="action-json">
-                <small>STRUCTURED ACTION OUTPUT</small>
-                <code>{JSON.stringify(kanmaniReport.actionBlock)}</code>
-              </div>
-              <p className="disclosure">
-                Strict grounding active: missing telemetry outputs [AWAITING_TELEMETRY]. Spoken
-                output strips markdown for clean Kannada/English TTS.
-              </p>
+              <span className="tag">{activeReport.persona}</span>
             </div>
-          )}
 
-          {tab === 'models' && (
-            <div className="inspector model-panel">
-              <h2>
-                Same leaf image.
-                <br />
-                Classical vs. Quantum.
-              </h2>
-              <p className="model-intro">
-                {sim.diagnosis?.source === 'live-plantvillage'
-                  ? 'Live PlantVillage Tomato evaluation via FastAPI: frozen ResNet18 (512-d) vs. PCA(4) 4-qubit PennyLane VQC.'
-                  : 'Offline synthetic fixture active. Start services/inference on :8000 for live PlantVillage ResNet18 vs. PennyLane VQC inference.'}
-              </p>
-
-              {sim.diagnosis && (
-                <div
-                  className={`agreement-pill agreement-${sim.diagnosis.agreement}`}
-                  role="status"
-                >
-                  {sim.diagnosis.agreement === 'agree' ? (
-                    <Check size={14} />
-                  ) : (
-                    <AlertTriangle size={14} />
-                  )}
-                  <span>
-                    {sim.diagnosis.agreement === 'agree'
-                      ? 'Classical & Quantum AGREE'
-                      : sim.diagnosis.agreement === 'discrepancy'
-                        ? 'Model DISCREPANCY — review advised'
-                        : 'UNCERTAIN — treatment withheld'}
-                  </span>
-                </div>
-              )}
-
-              <section className="model">
-                <div className="section-heading">
-                  <h3>Classical model</h3>
-                  <ArrowUpRight size={16} />
-                </div>
-                <p>
-                  {sim.diagnosis?.source === 'live-plantvillage'
-                    ? 'Frozen ResNet18 (512-d) + LogisticRegression'
-                    : 'Synthetic Logistic Regression · 5 parameters'}
-                </p>
-                <div className="prediction">
-                  Class{' '}
-                  <strong>
-                    {sim.diagnosis
-                      ? labelForClass(sim.diagnosis.classicalClass, 'en')
-                      : 'Awaiting sample'}
-                  </strong>
-                </div>
-                <div className="prediction">
-                  Uncalibrated score / latency{' '}
-                  <strong>
-                    {sim.diagnosis
-                      ? `${(sim.diagnosis.classicalScore * 100).toFixed(1)}% · ${sim.diagnosis.classicalLatencyMs?.toFixed(1) ?? '—'} ms`
-                      : '—'}
-                  </strong>
-                </div>
-              </section>
-
-              <section className="model">
-                <div className="section-heading">
-                  <h3>Quantum model</h3>
-                  <ArrowUpRight size={16} />
-                </div>
-                <p>
-                  {sim.diagnosis?.source === 'live-plantvillage'
-                    ? 'ResNet18 -> PCA(4) -> 4-qubit PennyLane VQC (statevector)'
-                    : 'Synthetic 4 qubits · 2 layers · statevector simulator'}
-                </p>
-                <div className="prediction">
-                  Class{' '}
-                  <strong>
-                    {sim.diagnosis
-                      ? labelForClass(sim.diagnosis.quantumClass, 'en')
-                      : 'Awaiting sample'}
-                  </strong>
-                </div>
-                <div className="prediction">
-                  Uncalibrated score / latency{' '}
-                  <strong>
-                    {sim.diagnosis
-                      ? `${(sim.diagnosis.quantumScore * 100).toFixed(1)}% · ${sim.diagnosis.quantumLatencyMs?.toFixed(1) ?? '—'} ms`
-                      : '—'}
-                  </strong>
-                </div>
-              </section>
-
-              {sim.diagnosis?.uncertaintyReason && (
-                <p className="error">{sim.diagnosis.uncertaintyReason}</p>
-              )}
-
-              <p className="disclosure">
-                Scores are uncalibrated probabilities. Quantum simulation runs on classical
-                hardware (PennyLane default.qubit) and does not establish quantum advantage.
-              </p>
+            <div className="audio-controls">
+              <button
+                className="primary"
+                disabled={audioBusy}
+                onClick={() =>
+                  void playKanmaniAudio(activeReport.spokenText, sim.kanmaniLang, sim.kanmaniVoice)
+                }
+              >
+                <Volume2 size={15} /> {audioBusy ? 'Synthesizing…' : 'Play Voice'}
+              </button>
+              <button
+                className="quiet"
+                aria-pressed={autoSpeak}
+                onClick={() => setAutoSpeak((v) => !v)}
+              >
+                {autoSpeak ? <Volume2 size={15} /> : <VolumeX size={15} />}{' '}
+                {autoSpeak ? 'Auto ON' : 'Auto OFF'}
+              </button>
             </div>
-          )}
+
+            {audioUrl && (
+              <audio ref={audioElRef} className="audio-el" controls src={audioUrl} />
+            )}
+            <small className="voice-note">{voiceEngineStatus}</small>
+
+            <div className="kanmani-transcript" aria-live="polite">
+              {activeReport.displayText}
+            </div>
+
+            <div className="action-json">
+              <small>KANMANI JSON STATE OUTPUT</small>
+              <code>{JSON.stringify(activeReport.actionBlock)}</code>
+            </div>
+          </section>
         </aside>
       </div>
 
-      {error && (
-        <p className="error-banner" role="alert">
-          {error}
-        </p>
-      )}
+      {/* ── CLASSICAL VS. QUANTUM SIDE-BY-SIDE COMPARISON PANEL ── */}
+      <section className="cc-card pad compare-section">
+        <div className="compare-head">
+          <div>
+            <span className="eyebrow">DUAL-PIPELINE DIAGNOSTICS</span>
+            <h2>
+              Classical CNN vs. Quantum VQC <em>Comparison</em>
+            </h2>
+          </div>
+          {agreementStatus ? (
+            <div className={`agreement-pill agreement-${agreementStatus}`} role="status">
+              {agreementStatus === 'agree' ? <Check size={14} /> : <AlertTriangle size={14} />}
+              {agreementStatus === 'agree'
+                ? 'Consensus: Classical & Quantum AGREE'
+                : agreementStatus === 'discrepancy'
+                  ? 'DISCREPANCY: Operator Review Advised'
+                  : 'UNCERTAIN: Treatment Withheld'}
+            </div>
+          ) : (
+            <span className="muted-tag">
+              Held-out PlantVillage benchmark loaded (n ={' '}
+              {benchmark?.dataset.totals.test ?? 84} unseen test images)
+            </span>
+          )}
+        </div>
 
-      <section className="bottom-grid">
-        <div className="event-panel">
+        <div className="compare-grid">
+          {/* Classical Card */}
+          <article className="model-card">
+            <div className="model-card-head">
+              <span className="model-icon classical">
+                <Cpu size={18} />
+              </span>
+              <div>
+                <h3>Classical CNN Pipeline</h3>
+                <small>Frozen ResNet18 (512-d) + Train-Fitted Logistic Regression</small>
+              </div>
+            </div>
+
+            <div className="model-live-result">
+              <div>
+                <small>PREDICTED CLASS</small>
+                <strong>{classicalView ? classicalView.clsEn : 'Awaiting leaf observation'}</strong>
+                {classicalView && <span className="kn-sub">{classicalView.clsKn}</span>}
+              </div>
+              <div className="kpi-pair">
+                <div>
+                  <small>SCORE (UNCALIBRATED)</small>
+                  <strong>
+                    {classicalView ? `${(classicalView.confidence * 100).toFixed(1)}%` : '—'}
+                  </strong>
+                </div>
+                <div>
+                  <small>LATENCY</small>
+                  <strong>
+                    {classicalView?.latencyMs != null ? `${classicalView.latencyMs.toFixed(1)} ms` : '—'}
+                  </strong>
+                </div>
+              </div>
+            </div>
+
+            {benchmark && (
+              <div className="bench-strip">
+                <span>
+                  Held-out Acc:{' '}
+                  <strong>{(benchmark.models.classicalFullCnn.test.accuracy * 100).toFixed(1)}%</strong>
+                </span>
+                <span>
+                  Macro F1: <strong>{benchmark.models.classicalFullCnn.test.macroF1.toFixed(3)}</strong>
+                </span>
+                <span>
+                  Mean CPU: <strong>{benchmark.models.classicalFullCnn.inferenceLatency.meanMs} ms</strong>
+                </span>
+              </div>
+            )}
+          </article>
+
+          {/* Quantum Card */}
+          <article className="model-card">
+            <div className="model-card-head">
+              <span className="model-icon quantum">
+                <Atom size={18} />
+              </span>
+              <div>
+                <h3>Quantum / Hybrid VQC Pipeline</h3>
+                <small>
+                  ResNet18 → PCA(4) → 4-Qubit PennyLane VQC ({benchmark?.quantumCircuitSpecs.nLayers ?? 3}{' '}
+                  layers · depth {benchmark?.quantumCircuitSpecs.circuitDepth ?? 19})
+                </small>
+              </div>
+            </div>
+
+            <div className="model-live-result">
+              <div>
+                <small>PREDICTED CLASS</small>
+                <strong>{quantumView ? quantumView.clsEn : 'Awaiting leaf observation'}</strong>
+                {quantumView && <span className="kn-sub">{quantumView.clsKn}</span>}
+              </div>
+              <div className="kpi-pair">
+                <div>
+                  <small>SCORE (UNCALIBRATED)</small>
+                  <strong>
+                    {quantumView ? `${(quantumView.confidence * 100).toFixed(1)}%` : '—'}
+                  </strong>
+                </div>
+                <div>
+                  <small>LATENCY</small>
+                  <strong>
+                    {quantumView?.latencyMs != null ? `${quantumView.latencyMs.toFixed(1)} ms` : '—'}
+                  </strong>
+                </div>
+              </div>
+            </div>
+
+            {benchmark && (
+              <div className="bench-strip">
+                <span>
+                  Held-out Acc:{' '}
+                  <strong>{(benchmark.models.quantumVqc4Qubit.test.accuracy * 100).toFixed(1)}%</strong>
+                </span>
+                <span>
+                  Macro F1: <strong>{benchmark.models.quantumVqc4Qubit.test.macroF1.toFixed(3)}</strong>
+                </span>
+                <span>
+                  PCA-4 LR ref:{' '}
+                  <strong>{(benchmark.models.classicalPca4Logistic.test.accuracy * 100).toFixed(1)}%</strong>
+                </span>
+              </div>
+            )}
+          </article>
+        </div>
+
+        {uncertaintyReason && <p className="warn-note">{uncertaintyReason}</p>}
+
+        {bridgeState?.inspectionResults && bridgeState.inspectionResults.length > 0 && (
+          <div className="inspection-table">
+            <small className="eyebrow">LIVE GAZEBO 3-PLANT INSPECTION LOG</small>
+            {bridgeState.inspectionResults.map((rec) => (
+              <div key={rec.plantId} className="insp-row">
+                <strong>{rec.plantId}</strong>
+                <span>Sample {rec.sampleId}</span>
+                <span>
+                  Classical: <strong>{rec.pairedDatasetPrediction.classical.displayNameEn}</strong> (
+                  {(rec.pairedDatasetPrediction.classical.confidence * 100).toFixed(1)}%)
+                </span>
+                <span>
+                  Quantum: <strong>{rec.pairedDatasetPrediction.quantum.displayNameEn}</strong> (
+                  {(rec.pairedDatasetPrediction.quantum.confidence * 100).toFixed(1)}%)
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <p className="disclosure">
+          {benchmark?.honestConclusion ||
+            'PennyLane default.qubit executes on classical hardware over PCA(4)-compressed ResNet18 features; no quantum advantage is claimed. Stage 4 formulations are SIMULATED inert units only.'}
+        </p>
+      </section>
+
+      {/* ── BOTTOM MISSION EVENT LOG ── */}
+      <section className="cc-bottom-grid">
+        <div className="cc-card pad">
           <div className="section-heading">
-            <h2>Mission log</h2>
-            <span>{sim.events.length} events</span>
+            <h2>Mission Event Log</h2>
+            <span>{activeEvents.length} events</span>
           </div>
           <div className="event-list" aria-live="polite">
-            {sim.events.length ? (
-              sim.events
-                .slice(-6)
+            {activeEvents.length ? (
+              activeEvents
+                .slice(-8)
                 .reverse()
-                .map((event, i) => (
-                  <div className="event" key={`${event.time}-${i}`}>
-                    <time>{fmtTime(event.time)}</time>
+                .map((ev, i) => (
+                  <div className="event" key={`${ev.time}-${i}`}>
+                    <time>{ev.time}</time>
                     <ChevronRight size={13} />
-                    <span>{event.message}</span>
+                    <span>{ev.message}</span>
                   </div>
                 ))
             ) : (
               <p className="empty">
-                Rover is parked at Base Camp. Select a plant or PlantVillage test sample to start.
+                Rover is parked at Base Camp. Select a held-out PlantVillage sample or launch a
+                Gazebo mission to begin.
               </p>
             )}
           </div>
         </div>
 
-        <div className="evidence">
+        <div className="cc-card pad">
           <div className="section-heading">
-            <h2>Telemetry & observations</h2>
-            <span>{sim.diagnosis?.source === 'live-plantvillage' ? 'PLANTVILLAGE' : 'SYNTHETIC'}</span>
+            <h2>Telemetry &amp; Provenance</h2>
+            <span>{gazeboLive ? 'GAZEBO PHYSICS' : 'SIMULATED'}</span>
           </div>
-          {models.features.map((f, i) => (
-            <div className="feature" key={f}>
-              <span>{['Spot coverage', 'Yellowing', 'Texture damage', 'Greenness'][i]}</span>
-              <div className="feature-track">
-                <div style={{ width: `${(sim.observation?.[i] ?? 0) * 100}%` }} />
-              </div>
-              <strong>{sim.observation ? sim.observation[i].toFixed(2) : '—'}</strong>
+          <div className="prov-list">
+            <div>
+              <small>ACTIVE TELEMETRY SOURCE</small>
+              <strong>
+                {gazeboLive
+                  ? 'Gazebo Harmonic (:8765) -> FastAPI (/ws/kanmani)'
+                  : wsConnected
+                    ? 'Browser 3D Sim <-> FastAPI (/ws/kanmani)'
+                    : 'Local Browser Fallback (Offline Fixture)'}
+              </strong>
             </div>
-          ))}
-          <div className="feature">
-            <span>Moisture (SIM)</span>
-            <div className="feature-track">
-              <div style={{ width: `${(sim.observedMoisture ?? 0) * 100}%` }} />
+            <div>
+              <small>ROVER DUAL ARMS</small>
+              <strong>{gazeboLive ? bridgeState?.rover.arms || 'Stowed' : 'Simulated logical actuator'}</strong>
             </div>
-            <strong>{sim.observedMoisture !== null ? sim.observedMoisture.toFixed(2) : '—'}</strong>
+            <div>
+              <small>FORMULA PROVENANCE</small>
+              <strong>
+                {sim.diagnosis?.formulaCode ?? 'SIM-A'} · Fictional inert virtual carrier + marker
+                (no real chemicals)
+              </strong>
+            </div>
+            <div>
+              <small>DATASET INTEGRITY</small>
+              <strong>
+                PlantVillage Tomato 4-class · 64-bit dHash deduped · Test labels isolated from
+                inference
+              </strong>
+            </div>
           </div>
         </div>
       </section>
 
       <footer>
-        <span>AgroSense / Shreyas — Kanmani (ಕಣ್ಮಣಿ) Simulation & AI/QML Lab</span>
+        <span>Kanmani (ಕಣ್ಮಣಿ) · AgroSense AI — Shreyas Simulation, AI &amp; QML Workspace</span>
         <span>
-          {liveOnline
-            ? `Connected to ${DEFAULT_INFERENCE_URL} · PlantVillage ResNet18 + PennyLane VQC`
-            : 'Offline synthetic fixture mode · Start services/inference for live PlantVillage ML'}
+          Backend: {DEFAULT_INFERENCE_URL} · Synthetic/Simulated readings clearly marked · No real
+          chemical prescriptions
         </span>
       </footer>
     </main>

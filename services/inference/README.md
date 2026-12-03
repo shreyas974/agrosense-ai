@@ -23,10 +23,17 @@ python3 -m venv .venv
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
 | `/health` | `GET` | Service readiness, loaded model versions, `modelMode` (`trained-plantvillage` or `fixture-unavailable`), device, classes, and limitations. |
+| `/v1/metrics` | `GET` | Real held-out PlantVillage benchmark report (`research/evaluation_report.json`). |
+| `/v1/bridge/state` | `GET` | Current unified bridge state snapshot (rover pose, stage, timeline, prediction, Kanmani report). |
+| `/ws/kanmani` (`/ws/telemetry`) | `WS` | Real-time WebSocket stream uniting 5-stage mission state, Gazebo live telemetry, PlantVillage inference, and Kanmani bilingual voice updates. |
 | `/v1/samples` | `GET` | Opaque held-out PlantVillage test sample IDs (`PV-TOM-*`) with **no ground-truth labels**. |
 | `/v1/samples/{sample_id}/image` | `GET` | JPEG bytes for a validated catalog `sampleId`. |
+| `/v1/gazebo/camera.jpg` | `GET` | Proxies live 640×480 RGB camera JPEG from local Gazebo controller (`127.0.0.1:8765`). |
 | `/v1/predict` | `POST` | Runs both Classical ResNet18 (`512-d + LR`) and Quantum 4-qubit PennyLane VQC (`PCA(4)`) on a multipart `image` upload or JSON (`sampleId` or `imageBase64`). Never accepts URLs or ground-truth fields. |
 | `/v1/kanmani/report` | `POST` | Generates bilingual (`en`, `kn`, `both`) Kanmani report with `[VOICE: FEMALE|MALE]` tone, TTS-clean text, `[AWAITING_TELEMETRY]` grounding, and structured JSON action block. |
+| `/v1/kanmani/audio` (`/api/speak`) | `POST` | Synthesizes bilingual Kannada/English MP3 audio via `edge-tts` (`en-IN-NeerjaNeural`, `en-IN-PrabhatNeural`, `kn-IN-SapnaNeural`, `kn-IN-GaganNeural`) with HTTP `503` offline fallback for Web Speech API. |
+| `/api/mission/start` & `/api/mission/stop` | `POST` | Forwards `inspect` / `start` / `stop` commands to the connected local Gazebo controller. |
+| `/api/voice/config` | `POST` | Switches active language (`en`/`kn`/`both`) and voice persona (`FEMALE`/`MALE`) and broadcasts over WebSocket. |
 | `/v1/kanmani/prompt` | `GET` | Returns the canonical Kanmani system prompt and guardrails. |
 
 ## Timeout & Error Expectations (for Jeeva's Backend Gateway)

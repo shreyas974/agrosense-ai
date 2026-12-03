@@ -1,0 +1,42 @@
+# AgroSense AI · Kanmani (ಕಣ್ಮಣಿ) — Progress Log
+
+Active Branch: `shreyas/ai-qml-simulation`  
+Last Updated: `2026-12-03T22:43:00+05:30`
+
+---
+
+## Completed Modules
+
+### 1. Real PlantVillage Tomato Dataset & Dual ML/QML Pipeline (`research/`)
+- `research/prepare_plantvillage.py`: Fetches 4 Tomato classes from `spMohanty/PlantVillage-Dataset@7f7ecc7e1e`, removes exact + 64-bit dHash near-duplicates before splitting, outputs stratified splits (`391 train / 84 val / 84 held-out test`) into gitignored `datasets/plantvillage_tomato/`, and publishes an unlabeled `test_catalog_public.json` (84 `PV-TOM-*` sample IDs, zero ground-truth label leakage).
+- `research/classical/train_classical.py`: Frozen ImageNet ResNet18 (`512-d`) + train-only `StandardScaler` + LogisticRegression (**86.90% test accuracy**, **0.8680 macro F1**, **27.64 ms** mean e2e CPU latency), plus train-only `PCA(4)` compressed LogisticRegression (**69.05%**) and MLP (**67.86%**) baselines.
+- `research/quantum/train_quantum.py`: 4-qubit, 3-layer PennyLane `default.qubit` VQC (`AngleEmbedding(RY)` + `RY/RZ` + cyclic `CNOT` ring, depth 19, 37 gates) evaluated across seeds `42`, `101`, `2026` (**70.24% test accuracy**, **0.7060 macro F1** for best validation seed `42`, **10.41 ms** QNode latency). No quantum advantage claimed.
+- Published `research/MODEL_CARD.md` and `research/evaluation_report.json`.
+
+### 2. Unified FastAPI Inference, WebSocket Bridge & Bilingual TTS (`services/inference/`)
+- REST endpoints: `GET /health`, `GET /v1/metrics`, `GET /v1/samples`, `GET /v1/samples/{id}/image`, `POST /v1/predict` (multipart & JSON, 5 MB limit, Pillow + blur/blank quality gate, Classical vs. Quantum agreement/discrepancy check), `POST /v1/kanmani/report`, `POST /v1/kanmani/audio` / `POST /api/speak`, `GET /v1/gazebo/camera.jpg`, `POST /api/mission/start`, `POST /api/mission/stop`, `POST /api/voice/config`.
+- WebSocket stream: `WS /ws/kanmani` (and `WS /ws/telemetry` alias) uniting 5-stage mission state (`FIELD_SCAN`, `DISEASE_DETECTION`, `RETURN_TO_CAMP`, `MEDICINE_PREP`, `DEPLOY_TREATMENT`), live Gazebo telemetry polling (`127.0.0.1:8765`), browser rover telemetry sync, real PlantVillage predictions, and Kanmani structured JSON action output.
+- Bilingual Neural TTS (`services/inference/app/tts.py`): `edge-tts` Indian English (`en-IN-NeerjaNeural` Female, `en-IN-PrabhatNeural` Male) & Kannada (`kn-IN-SapnaNeural` Female, `kn-IN-GaganNeural` Male) with clean HTTP 503 offline fallback to browser Web Speech API.
+
+### 3. Upgraded Kanmani Command Center WebApp & Gazebo Physics (`simulation-lab/`)
+- Unified Next.js 16 + React 19 + Three.js/R3F Command Center (`simulation-lab/src/simulation/Lab.tsx`, `Scene.tsx`, `wsClient.ts`, `kanmani.ts`, `engine.ts`):
+  - Top control bar with `English` / `ಕನ್ನಡ` / `EN + KN` language toggle, `Female · Kanmani` / `Male · Operator` voice switch, and live WS / Gazebo / PlantVillage status chips.
+  - Multi-mode viewport: 3D Rover Field (automatically mirrors live Gazebo physical rover pose & A* path when connected), 2D LiDAR & Route Map, and split Gazebo RGB Camera + unlabeled PlantVillage sample preview.
+  - Full-width 5-stage autonomous mission stepper with explicit Stage 3/4 operator confirmation gate before `SIMULATED` inert mixing.
+  - Side-by-side Classical CNN vs. 4-qubit Quantum VQC comparison cards with real latency, consensus/discrepancy alerts, and held-out benchmark metrics.
+  - Bilingual Kanmani Audio Player (`<audio>` MP3 + Web Speech fallback) with live transcript and JSON action output.
+- Gazebo Harmonic 8.15 world (`simulation-lab/gazebo/`): portable relative asset URIs (`assets/soil.png`, `assets/leaf.obj`, `assets/leaf.mtl`), 360° LiDAR, A* obstacle replanning (`navigation.py`), 640×480 RGB camera (`/kanmani/camera`), dual 4-DOF arms, and 3-plant camera + PlantVillage inspection (`POST /inspect`).
+
+---
+
+## Verified Checks (Latest Run)
+- `PYTHONPATH=services/inference .venv/bin/pytest -v services/inference/tests/ simulation-lab/tests/test_navigation.py` → **14/14 passed**
+- `cd simulation-lab && npm run typecheck && npm test && npm run build` → `tsc` 0 errors, **10/10 tests passed**, `next build` succeeded (3/3 routes)
+- `gz sdf -k simulation-lab/gazebo/farmland.sdf` → `Valid.`
+
+---
+
+## Known Environment Notes & Next Steps
+- **ROS 2:** `/opt/ros` is not installed on this Ubuntu host; live physics uses native **Gazebo Harmonic 8.15** (`gz sim` + `gz.transport13` + `gz.msgs10`) bridged directly into FastAPI `/ws/kanmani`.
+- **Teammate integration (Gates 1 & 3):** Coordinate with Jeeva (`jeeva/backend`) and Laxmi (`laxmi/frontend`) once root Next.js app and Firebase Auth/Firestore routes are scaffolded on `main`.
+- **Auto-checkpoint helper:** Run `./auto_commit.sh` (or schedule every 30 minutes) on `shreyas/ai-qml-simulation` to commit incremental work safely.

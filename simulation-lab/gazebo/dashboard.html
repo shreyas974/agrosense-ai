@@ -34,7 +34,7 @@ pre{white-space:pre-wrap;font:13px/1.7 system-ui;max-height:240px;overflow:auto}
 <div id="phase" role="status">Waiting for Gazebo</div>
 
 <div class="controls-bar">
-  <button id="start">Start automatic mission</button>
+  <button id="inspect">Inspect 3 plants with camera</button><button id="start">Run synthetic treatment demo</button>
   <button id="stop">Emergency stop</button>
   <select id="lang" aria-label="Kanmani language">
     <option value="en">English (en)</option>
@@ -76,7 +76,7 @@ pre{white-space:pre-wrap;font:13px/1.7 system-ui;max-height:240px;overflow:auto}
   </section>
 
   <section class="panel">
-    <h2>Operations</h2>
+    <h2>Live rover camera</h2><img id="camera" alt="Actual Gazebo RGB camera" style="width:100%;background:#ddd"/><div id="inspections"></div><h2>Operations</h2>
     <p id="navigation"></p>
     <p id="arms"></p>
     <pre id="joints"></pre>
@@ -89,7 +89,7 @@ pre{white-space:pre-wrap;font:13px/1.7 system-ui;max-height:240px;overflow:auto}
   </section>
 </div>
 
-<p><strong>Research limits:</strong> Gazebo controller uses synthetic optical features unless paired with the FastAPI PlantVillage service. SIM-A is a fictional inert formula. Wheel contact and eight arm joints use Gazebo physics. Material mixing and dispensing remain logical simulations. Navigation uses a prior farm map, live LiDAR obstacle replanning, and Gazebo reference pose (not SLAM). No real chemical medicine is specified.</p>
+<p><strong>Research limits:</strong> Camera inspection evaluates rendered frames and separately paired real PlantVillage photos. Rendered predictions are not field-validated. The treatment demo uses synthetic optical features. SIM-A is a fictional inert formula. Wheel contact and eight arm joints use Gazebo physics. Material mixing and dispensing remain logical simulations. Navigation uses a prior farm map, live LiDAR obstacle replanning, and Gazebo reference pose (not SLAM). No real chemical medicine is specified.</p>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -104,6 +104,7 @@ async function command(name) {
   const r = await fetch('/' + name, { method: 'POST' });
   $('error').textContent = r.ok ? '' : await r.text();
 }
+$('inspect').onclick = () => command('inspect');
 $('start').onclick = () => command('start');
 $('stop').onclick = () => command('stop');
 
@@ -139,7 +140,11 @@ async function poll() {
     $('phase').textContent = s.phase;
     $('rover').setAttribute('transform', `translate(${s.x},${s.y}) rotate(${s.yaw * 180 / Math.PI})`);
     $('pose').textContent = `X ${s.x.toFixed(2)} m · Y ${s.y.toFixed(2)} m · Heading ${(s.yaw * 180 / Math.PI).toFixed(0)}°`;
-    $('start').disabled = s.running || !s.connected;
+    const atCamp = Math.hypot(s.x + 9, s.y) < .6;
+    $('start').disabled = s.running || !s.connected || !atCamp;
+    $('inspect').disabled = s.running || !s.connected || !s.cameraReady || !atCamp;
+    if (s.cameraReady) $('camera').src = '/camera.jpg?t=' + Date.now();
+    $('inspections').textContent = (s.inspectionResults || []).map(r => r.plantId + ': camera captured; paired real leaf — classical ' + r.pairedDatasetPrediction.classical.predictedClass + ', quantum ' + r.pairedDatasetPrediction.quantum.predictedClass).join(' | ');
     $('navigation').textContent = `LiDAR scans: ${s.scanCount || 0} · Replans: ${s.replans || 0} · Forward clearance: ${(s.frontClearance || 0).toFixed(2)} m`;
     $('arms').textContent = 'Dual arms: ' + (s.arms || 'Waiting');
     $('joints').textContent = Object.entries(s.joints || {}).map(([k, v]) => k.replace('_joint', '') + ': ' + (v * 180 / Math.PI).toFixed(1) + '°').join(' · ');
@@ -153,6 +158,7 @@ async function poll() {
     if (s.result) {
       $('scores').textContent = `Disease scores (uncalibrated)\nClassical: ${s.result.classical.toFixed(3)} · Quantum: ${s.result.quantum.toFixed(3)}`;
     }
+    if (!s.result) $('scores').textContent = s.inspectionResults?.length ? 'Model comparisons are shown above. Rendered-camera predictions require review; no treatment authorized.' : 'Awaiting inspection or synthetic demo.';
     const report = buildKanmani(s);
     $('kanmaniText').textContent = report.text;
     $('kanmaniJson').textContent = JSON.stringify(report.jsonBlock);

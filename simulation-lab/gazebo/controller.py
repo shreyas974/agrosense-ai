@@ -1,5 +1,8 @@
 """Gazebo physical rover mission. Synthetic diagnosis / inert virtual treatment only."""
-import json,math,time,threading,signal
+import json,math,time,threading,signal,io,base64,os
+from urllib.request import Request,urlopen
+from PIL import Image as PILImage
+from gz.msgs10.image_pb2 import Image as GzImage
 from pathlib import Path
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 import numpy as np
@@ -15,7 +18,65 @@ models=json.loads((ROOT.parent/'src/simulation/models.json').read_text())
 state={'phase':'Waiting for Gazebo','x':-9,'y':0,'yaw':0,'target':'T-01','events':[],'result':None,'batch':0,'dose':0,'running':False,'connected':False,'provenance':'Gazebo physics; synthetic disease features; fictional inert formula'}
 lock=threading.RLock();last_pose=0.;stop=threading.Event();publisher=None
 last_scan=0.;hits={};arm_publishers={};joint_positions={}
+camera_frame=None;camera_time=0.;camera_jpeg=b''
+CAPTURES=ROOT/'captures';CAPTURES.mkdir(exist_ok=True)
+state.update(cameraFrames=0,cameraReady=False,inspectionResults=[],inspectionMode='camera + separately paired real dataset',routeTargets=['T-01','T-02','T-03'])
 state.update(lidar=[],scanCount=0,frontClearance=15,plannedPath=[],replans=0,arms="Stowed",joints={},localization="Gazebo reference pose — not SLAM",kanmani={'state':'MISSION_COMPLETE','disease':'[AWAITING_TELEMETRY]','action':'STANDBY_AT_CAMP','cropSpecies':'Tomato'})
+
+def camera_cb(msg):
+ global camera_frame,camera_time,camera_jpeg
+ try:
+  # Sensor is configured RGB8; strip any per-row alignment padding.
+  raw=b''.join(msg.data[i*msg.step:i*msg.step+msg.width*3] for i in range(msg.height))
+  image=PILImage.frombytes('RGB',(msg.width,msg.height),raw)
+  buf=io.BytesIO();image.save(buf,format='JPEG',quality=88)
+  with lock:
+   camera_frame=image;camera_jpeg=buf.getvalue();camera_time=time.monotonic();state['cameraFrames']+=1;state['cameraReady']=True
+ except Exception as exc:state['cameraError']=str(exc)
+
+def api(path,payload=None):
+ headers={'Content-Type':'application/json'}
+ if os.getenv('INFERENCE_API_TOKEN'):headers['Authorization']='Bearer '+os.environ['INFERENCE_API_TOKEN']
+ req=Request('http://127.0.0.1:8000'+path,data=json.dumps(payload).encode() if payload is not None else None,headers=headers)
+ with urlopen(req,timeout=20) as r:return json.load(r)
+
+def capture_and_detect(plant,index,catalog):
+ guard()
+ if time.monotonic()-camera_time>2:raise RuntimeError('No fresh RGB image: inspection aborted')
+ with lock:jpeg=bytes(camera_jpeg);pose={'x':state['x'],'y':state['y'],'yaw':state['yaw']}
+ path=CAPTURES/(plant+'.jpg');path.write_bytes(jpeg)
+ event('CAMERA CAPTURE '+plant+' — evaluating rendered image')
+ base={'schemaVersion':'1.0','plantId':plant,'lang':'both','voice':'FEMALE'}
+ rendered=api('/v1/predict',{**base,'observationId':plant+'-gazebo','imageBase64':base64.b64encode(jpeg).decode()})
+ # Never represent a dataset photograph as pixels captured by the simulated camera.
+ sid=catalog[index%len(catalog)]['sampleId']
+ paired=api('/v1/predict',{**base,'observationId':plant+'-dataset','sampleId':sid})
+ result={'plantId':plant,'pose':pose,'cameraCapture':'/capture/'+plant+'.jpg','cameraPrediction':rendered,'cameraValidity':'unvalidated rendered domain; no treatment authorization','pairedDatasetPrediction':paired,'sampleId':sid,'pairing':'Separate held-out real leaf image, not the Gazebo camera frame'}
+ with lock:state['inspectionResults'].append(result)
+ (CAPTURES/(plant+'.json')).write_text(json.dumps(result,indent=2,ensure_ascii=False))
+ event(plant+' dataset comparison: classical '+paired['classical']['predictedClass']+' / quantum '+paired['quantum']['predictedClass'])
+
+def inspect_field():
+ try:
+  with lock:state.update(inspectionResults=[],events=[],result=None,provenance='Gazebo RGB frames and separately paired held-out PlantVillage photos; no treatment authorization')
+  health=api('/health')
+  if health.get('modelMode')!='trained-plantvillage':raise RuntimeError('Trained leaf models unavailable')
+  catalog=api('/v1/samples')['samples']
+  if not catalog:raise RuntimeError('Held-out image catalog unavailable')
+  for index,x in enumerate([-3,-1,1]):
+   plant='T-'+str(index+1).zfill(2);state['target']=plant
+   update_kanmani('STAGE_1_FIELD_SCAN','NAVIGATE_TO_CAMERA_POSE')
+   event('INSPECTION ROUTE '+plant+' — aisle stop, face canopy')
+   drive([(x,-6.5)]);turn_to(math.pi/2);hold(1.5)
+   update_kanmani('STAGE_2_DISEASE_DETECTION','CAPTURE_AND_COMPARE')
+   capture_and_detect(plant,index,catalog)
+  update_kanmani('STAGE_3_RETURN_TO_CAMP','RETURN_TO_CAMP')
+  event('INSPECTION COMPLETE — returning to camp');drive([(-9,0)]);turn_to(0)
+  update_kanmani('MISSION_COMPLETE','PARKED_AT_CAMP')
+  event('INSPECTION COMPLETE — three camera captures and model comparisons saved')
+ except Exception as exc:
+  update_kanmani('EMERGENCY_STOP','INSPECTION_REQUIRES_REVIEW');event(str(exc))
+ finally:velocity();state['running']=False;(ROOT/'last-run.json').write_text(json.dumps(state,indent=2))
 
 def update_kanmani(stage,action,disease=None):
  with lock:
@@ -158,25 +219,33 @@ def mission():
   velocity();state['running']=False
   (ROOT/'last-run.json').write_text(json.dumps(state,indent=2))
 
-def start():
+def start(inspection=False):
  with lock:
   if state['running'] or time.monotonic()-last_pose>3 or time.monotonic()-last_scan>2:return False
   if math.hypot(state['x']+9,state['y'])>.6:return False
-  state['running']=True;stop.clear();threading.Thread(target=mission,daemon=True).start();return True
+  state['running']=True;stop.clear();threading.Thread(target=inspect_field if inspection else mission,daemon=True).start();return True
 
 class Handler(BaseHTTPRequestHandler):
  def log_message(self,*args):pass
  def do_GET(self):
   if self.path=='/status':
-   with lock:payload=json.dumps({**state,'connected':time.monotonic()-last_pose<3}).encode()
+   with lock:payload=json.dumps({**state,'connected':time.monotonic()-last_pose<3,'cameraReady':bool(camera_jpeg) and time.monotonic()-camera_time<2}).encode()
    mime='application/json'
+  elif self.path.split('?')[0]=='/camera.jpg':
+   with lock:payload=bytes(camera_jpeg)
+   mime='image/jpeg'
+  elif self.path.startswith('/capture/') and self.path.split('/')[-1] in ['T-01.jpg','T-02.jpg','T-03.jpg']:
+   file=CAPTURES/self.path.split('/')[-1]
+   if not file.exists():self.send_error(404);return
+   payload=file.read_bytes();mime='image/jpeg'
   elif self.path=='/':payload=(ROOT/'dashboard.html').read_bytes();mime='text/html'
   else:self.send_error(404);return
-  self.send_response(200);self.send_header('Content-Type',mime);self.send_header('Access-Control-Allow-Origin','http://localhost:3000');self.end_headers();self.wfile.write(payload)
+  self.send_response(200);self.send_header('Cache-Control','no-store');self.send_header('Content-Type',mime);self.send_header('Access-Control-Allow-Origin','http://localhost:3000');self.end_headers();self.wfile.write(payload)
  def do_POST(self):
   # Bind loopback only; reject cross-origin browser requests to control endpoints.
   if self.headers.get('Origin') not in (None,'http://localhost:8765','http://127.0.0.1:8765'):self.send_error(403);return
-  if self.path=='/start':ok=start()
+  if self.path=='/inspect':ok=start(inspection=True)
+  elif self.path=='/start':ok=start()
   elif self.path=='/stop':stop.set();velocity();ok=True
   else:self.send_error(404);return
   self.send_response(200 if ok else 409);self.end_headers();self.wfile.write(b'OK' if ok else b'Rover must be connected, idle, and at camp.')
@@ -185,6 +254,7 @@ node=Node();publisher=node.advertise('/agrosense/cmd_vel',Twist)
 node.subscribe(Pose_V,'/model/agro_rover/pose',pose_cb)
 node.subscribe(LaserScan,'/agrosense/lidar',scan_cb)
 node.subscribe(Model,'/agrosense/joint_states',joint_cb)
+node.subscribe(GzImage,'/kanmani/camera',camera_cb)
 for side in ['left','right']:
  for name in ['base','shoulder','elbow','wrist']:
   arm_publishers[side+'_'+name]=node.advertise('/agrosense/arms/'+side+'_'+name,Double)
