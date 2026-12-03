@@ -19,7 +19,10 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 function requireAuth() { if (!auth) throw new Error('Sign-in is not configured. Contact the project operator.'); return auth; }
 function readableError(error: unknown): never {
-  const code = (error as {code?: string}).code;
+  const code = (error as {code?: string})?.code;
+  if (!code && error instanceof Error) {
+    throw error;
+  }
   const messages: Record<string,string> = {
     'auth/invalid-credential': 'Email or password is incorrect. If you already registered, try "Forgot password?" below.',
     'auth/wrong-password': 'Email or password is incorrect.',
