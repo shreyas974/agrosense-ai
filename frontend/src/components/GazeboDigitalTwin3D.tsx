@@ -206,7 +206,7 @@ export const GazeboDigitalTwin3D: React.FC<GazeboDigitalTwin3DProps> = ({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     container.innerHTML = '';
@@ -524,21 +524,34 @@ export const GazeboDigitalTwin3D: React.FC<GazeboDigitalTwin3DProps> = ({
     );
     scene.add(lidarPoints);
 
-    // Dynamic A* Planned Path Line
+    // Dynamic A* Planned Path Line (pre-allocated buffer — zero resize warnings)
+    const MAX_PATH = 256;
+    const pathPositions = new Float32Array(MAX_PATH * 3);
     const pathGeo = new THREE.BufferGeometry();
+    pathGeo.setAttribute('position', new THREE.BufferAttribute(pathPositions, 3));
+    pathGeo.setDrawRange(0, 0);
     const pathLine = new THREE.Line(
       pathGeo,
       new THREE.LineBasicMaterial({ color: 0xf59e0b, linewidth: 2 })
     );
+    pathLine.frustumCulled = false;
     scene.add(pathLine);
 
-    // Driven Breadcrumb Trail
-    const trailPts: THREE.Vector3[] = [new THREE.Vector3(liveRef.current.x, 0.06, -liveRef.current.y)];
-    const trailGeo = new THREE.BufferGeometry().setFromPoints(trailPts);
+    // Driven Breadcrumb Trail (pre-allocated buffer — zero resize warnings)
+    const MAX_TRAIL = 256;
+    const trailPts: Array<[number, number]> = [[liveRef.current.x, -liveRef.current.y]];
+    const trailPositions = new Float32Array(MAX_TRAIL * 3);
+    trailPositions[0] = liveRef.current.x;
+    trailPositions[1] = 0.06;
+    trailPositions[2] = -liveRef.current.y;
+    const trailGeo = new THREE.BufferGeometry();
+    trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+    trailGeo.setDrawRange(0, 1);
     const trailLine = new THREE.Line(
       trailGeo,
       new THREE.LineBasicMaterial({ color: 0x84cc16, transparent: true, opacity: 0.65 })
     );
+    trailLine.frustumCulled = false;
     scene.add(trailLine);
 
     // Resize Observer
@@ -552,15 +565,18 @@ export const GazeboDigitalTwin3D: React.FC<GazeboDigitalTwin3DProps> = ({
     ro.observe(container);
 
     let rafId = 0;
-    const clock = new THREE.Clock();
+    const startMs = performance.now();
+    let prevMs = startMs;
     let smoothX = liveRef.current.x;
     let smoothZ = -liveRef.current.y;
     let smoothYaw = liveRef.current.yaw;
 
     const animate = () => {
       rafId = window.requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const elapsed = clock.elapsedTime;
+      const nowMs = performance.now();
+      const dt = Math.min((nowMs - prevMs) / 1000, 0.05);
+      prevMs = nowMs;
+      const elapsed = (nowMs - startMs) / 1000;
       const cur = liveRef.current;
 
       // Smooth interpolation toward live Gazebo pose
@@ -628,19 +644,32 @@ export const GazeboDigitalTwin3D: React.FC<GazeboDigitalTwin3DProps> = ({
       // Update Live Gazebo A* Planned Path Ribbon
       const path = cur.plannedPath || [];
       if (path.length >= 2) {
-        const vecs = path.map(([px, py]) => new THREE.Vector3(px, 0.14, -py));
-        pathGeo.setFromPoints(vecs);
+        const pCount = Math.min(path.length, MAX_PATH);
+        for (let i = 0; i < pCount; i++) {
+          pathPositions[i * 3] = path[i][0];
+          pathPositions[i * 3 + 1] = 0.14;
+          pathPositions[i * 3 + 2] = -path[i][1];
+        }
+        pathGeo.attributes.position.needsUpdate = true;
+        pathGeo.setDrawRange(0, pCount);
         pathLine.visible = true;
       } else {
+        pathGeo.setDrawRange(0, 0);
         pathLine.visible = false;
       }
 
-      // Append breadcrumb trail when rover moves > 0.2m
+      // Append breadcrumb trail when rover moves > 0.22m
       const lastTrail = trailPts[trailPts.length - 1];
-      if (!lastTrail || Math.hypot(smoothX - lastTrail.x, smoothZ - lastTrail.z) > 0.22) {
-        trailPts.push(new THREE.Vector3(smoothX, 0.06, smoothZ));
-        if (trailPts.length > 220) trailPts.shift();
-        trailGeo.setFromPoints(trailPts);
+      if (!lastTrail || Math.hypot(smoothX - lastTrail[0], smoothZ - lastTrail[1]) > 0.22) {
+        trailPts.push([smoothX, smoothZ]);
+        if (trailPts.length > MAX_TRAIL) trailPts.shift();
+        for (let i = 0; i < trailPts.length; i++) {
+          trailPositions[i * 3] = trailPts[i][0];
+          trailPositions[i * 3 + 1] = 0.06;
+          trailPositions[i * 3 + 2] = trailPts[i][1];
+        }
+        trailGeo.attributes.position.needsUpdate = true;
+        trailGeo.setDrawRange(0, trailPts.length);
       }
 
       // Camera Preset Tracking
@@ -792,3 +821,4 @@ export const GazeboDigitalTwin3D: React.FC<GazeboDigitalTwin3DProps> = ({
     </div>
   );
 };
+

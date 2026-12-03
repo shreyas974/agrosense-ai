@@ -1,3 +1,5 @@
+import { auth } from '../lib/firebase';
+import { apiFetch } from '../lib/apiFetch';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -152,8 +154,8 @@ export const KanmaniRoverPage: React.FC = () => {
   const loadStatic = useCallback(async () => {
     try {
       const [mRes, sRes] = await Promise.all([
-        fetch(`${API_BASE}/v1/training-metrics`),
-        fetch(`${API_BASE}/v1/samples`),
+        apiFetch(`${API_BASE}/v1/training-metrics`),
+        apiFetch(`${API_BASE}/v1/samples`),
       ]);
       if (mRes.ok) setMetrics((await mRes.json()) as TrainingMetricsPayload);
       if (sRes.ok) {
@@ -171,7 +173,7 @@ export const KanmaniRoverPage: React.FC = () => {
   useEffect(() => {
     void loadStatic();
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${proto}//${window.location.host}/ws/kanmani`;
+    const wsUrl = API_BASE ? API_BASE.replace(/^http/, 'ws') + '/ws/kanmani' : `${proto}//${window.location.host}/ws/kanmani`;
     let closed = false;
     let timer: number | null = null;
 
@@ -179,10 +181,15 @@ export const KanmaniRoverPage: React.FC = () => {
       if (closed) return;
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
-      ws.onopen = () => {
+      ws.onopen = async () => {
         if (closed) {
           ws.close();
           return;
+        }
+        if (API_BASE && auth?.currentUser) {
+          const token = await auth.currentUser.getIdToken();
+          if (closed || ws.readyState !== WebSocket.OPEN) return;
+          ws.send(JSON.stringify({type:'auth',token}));
         }
         setWsConnected(true);
       };
@@ -230,8 +237,12 @@ export const KanmaniRoverPage: React.FC = () => {
   const sendGazeboCmd = async (mode: 'inspect' | 'start' | 'return-camp' | 'stop') => {
     setError('');
     try {
+      if (mode !== 'stop' && bridge?.rover.running) {
+        await apiFetch(`${API_BASE}/api/mission/stop`, { method: 'POST' });
+        await new Promise((resolve) => window.setTimeout(resolve, 350));
+      }
       const url = mode === 'stop' ? `${API_BASE}/api/mission/stop` : `${API_BASE}/api/mission/start?mode=${mode}`;
-      const res = await fetch(url, { method: 'POST' });
+      const res = await apiFetch(url, { method: 'POST' });
       if (!res.ok) setError(`Gazebo controller: ${await res.text()}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to command Gazebo rover.');
@@ -243,7 +254,7 @@ export const KanmaniRoverPage: React.FC = () => {
     setError('');
     setBusy(true);
     try {
-      const res = await fetch(`${API_BASE}/v1/predict`, {
+      const res = await apiFetch(`${API_BASE}/v1/predict`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -275,7 +286,7 @@ export const KanmaniRoverPage: React.FC = () => {
       fd.append('image', file);
       fd.append('observationId', `up-${Date.now()}`);
       fd.append('plantId', bridge?.rover.target || 'T-01');
-      const res = await fetch(`${API_BASE}/v1/predict`, { method: 'POST', body: fd });
+      const res = await apiFetch(`${API_BASE}/v1/predict`, { method: 'POST', body: fd });
       if (!res.ok) throw new Error(await res.text());
       setLivePred((await res.json()) as LivePred);
     } catch (err) {
