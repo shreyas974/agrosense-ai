@@ -1,27 +1,45 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import Lenis from 'lenis';
 import {
   Activity,
+  ArrowDown,
   ArrowUpRight,
   Atom,
-  Cpu,
   Radio,
-  ScanLine,
-  ShieldCheck,
   Sprout,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { HeroSpatialStack, type LiveKanmaniStats } from '../components/landing/HeroSpatialStack';
+import { ScrollShowcasePinned } from '../components/landing/ScrollShowcasePinned';
+import { SpatialBentoGrid } from '../components/landing/SpatialBentoGrid';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
 
+const HERO_LINE_1 = ['4-Qubit', 'Quantum', 'Vision'];
+const HERO_LINE_2 = ['Meets', 'Autonomous', 'Gazebo', 'Robotics.'];
+
+const DEFAULT_STATS: LiveKanmaniStats = {
+  qAcc: '97.1%',
+  cAcc: '97.1%',
+  pca4LrAcc: '96.6%',
+  pca4MlpAcc: '96.1%',
+  n: 207,
+  qParams: 84,
+  qDepth: 24,
+  qGates: 48,
+  qLatencyMs: '15.3',
+};
+
 export const LandingPage: React.FC = () => {
   const { user } = useAuth();
-  const [liveStats, setLiveStats] = useState<{ qAcc: string; cAcc: string; n: number; qParams: number }>({
-    qAcc: '96.6%',
-    cAcc: '97.1%',
-    n: 207,
-    qParams: 84,
-  });
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const progressRef = useRef<HTMLDivElement | null>(null);
+  const [stats, setStats] = useState<LiveKanmaniStats>(DEFAULT_STATS);
 
   useEffect(() => {
     fetch(`${API_BASE}/v1/training-metrics`)
@@ -30,204 +48,288 @@ export const LandingPage: React.FC = () => {
         if (!m) return;
         const qa = m.quantum?.selectedModel?.test?.accuracy;
         const ca = m.classical?.fullCnnLr?.test?.accuracy;
+        const lr = m.classical?.pca4Logistic?.test?.accuracy;
+        const mlp = m.classical?.pca4Mlp?.test?.accuracy;
         const n = m.dataset?.totals?.test;
-        const qp =
-          (m.quantum?.circuitSpecs?.trainableQuantumParams ?? 48) +
-          (m.quantum?.circuitSpecs?.trainableReadoutParams ?? 36);
+        const specs = m.quantum?.circuitSpecs;
+        const lat = m.quantum?.selectedModel?.circuitLatency?.meanMs;
         if (typeof qa === 'number' && typeof ca === 'number') {
-          setLiveStats({
+          setStats({
             qAcc: `${(qa * 100).toFixed(1)}%`,
             cAcc: `${(ca * 100).toFixed(1)}%`,
-            n: typeof n === 'number' ? n : 207,
-            qParams: qp,
+            pca4LrAcc: typeof lr === 'number' ? `${(lr * 100).toFixed(1)}%` : DEFAULT_STATS.pca4LrAcc,
+            pca4MlpAcc: typeof mlp === 'number' ? `${(mlp * 100).toFixed(1)}%` : DEFAULT_STATS.pca4MlpAcc,
+            n: typeof n === 'number' ? n : DEFAULT_STATS.n,
+            qParams:
+              (specs?.trainableQuantumParams ?? 48) + (specs?.trainableReadoutParams ?? 36),
+            qDepth: specs?.circuitDepth ?? DEFAULT_STATS.qDepth,
+            qGates: specs?.numGates ?? DEFAULT_STATS.qGates,
+            qLatencyMs: typeof lat === 'number' ? lat.toFixed(1) : DEFAULT_STATS.qLatencyMs,
           });
         }
       })
       .catch(() => {});
   }, []);
 
-  return (
-    <div className="min-h-screen bg-[#070D09] text-white">
-      {/* FULL-BLEED AERIAL HERO */}
-      <section className="relative min-h-screen flex flex-col justify-between overflow-hidden pt-28 pb-12 px-4 sm:px-8">
-        <img
-          src="/assets/hero-farmland.jpg"
-          alt="Precision tomato agriculture field under morning light"
-          className="absolute inset-0 h-full w-full object-cover scale-[1.02]"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#070D09]/75 via-[#0A140D]/60 to-[#070D09]" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#070D09]/85 via-transparent to-[#070D09]/45" />
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
 
-        <div className="relative z-10 mx-auto my-auto w-full max-w-7xl">
-          <div className="max-w-3xl rounded-3xl border border-white/15 bg-[#0D1811]/60 p-7 sm:p-10 backdrop-blur-md shadow-glass">
-            <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/35 bg-cyan-400/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-cyan-300">
-              <Atom className="h-3.5 w-3.5 animate-spin" style={{ animationDuration: '9s' }} />
-              Kanmani (ಕಣ್ಮಣಿ) · Quantum-First Agricultural Robotics
+    const mm = gsap.matchMedia();
+    let lenis: Lenis | null = null;
+    let tickerUpdate: ((time: number) => void) | null = null;
+    const anchorCleanups: Array<() => void> = [];
+
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      // Canonical Lenis + GSAP single-loop sync (never run a second rAF loop)
+      lenis = new Lenis({
+        duration: 1.15,
+        smoothWheel: true,
+        easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      });
+      lenis.on('scroll', ScrollTrigger.update);
+      tickerUpdate = (time: number) => {
+        lenis?.raf(time * 1000);
+      };
+      gsap.ticker.add(tickerUpdate);
+      gsap.ticker.lagSmoothing(0);
+
+      // Route in-page anchor links through Lenis so smooth scroll never fights native jumps
+      document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((anchor) => {
+        const handler = (e: MouseEvent) => {
+          const href = anchor.getAttribute('href');
+          if (!href || href.length <= 1) return;
+          const target = document.querySelector(href);
+          if (target && lenis) {
+            e.preventDefault();
+            lenis.scrollTo(target as HTMLElement, { offset: -84 });
+          }
+        };
+        anchor.addEventListener('click', handler);
+        anchorCleanups.push(() => anchor.removeEventListener('click', handler));
+      });
+
+      const ctx = gsap.context(() => {
+        // Master Hero Entrance Timeline (masked word-by-word kinetic reveal)
+        const heroTl = gsap.timeline({
+          defaults: { ease: 'power4.out' },
+          delay: 0.08,
+        });
+
+        heroTl
+          .from('.hero-badge', { y: 16, autoAlpha: 0, duration: 0.55 })
+          .from(
+            '.hero-word',
+            {
+              yPercent: 118,
+              autoAlpha: 0,
+              duration: 0.82,
+              stagger: 0.055,
+              ease: 'power4.out',
+            },
+            '-=0.3'
+          )
+          .from('.hero-copy', { y: 20, autoAlpha: 0, duration: 0.65, ease: 'power3.out' }, '-=0.42')
+          .from(
+            '.hero-cta',
+            { y: 18, autoAlpha: 0, scale: 0.96, duration: 0.55, stagger: 0.08, ease: 'back.out(1.4)' },
+            '-=0.4'
+          )
+          .from(
+            '.hero-stack-card',
+            { y: 28, autoAlpha: 0, duration: 0.75, stagger: 0.1, ease: 'power3.out' },
+            '-=0.55'
+          );
+
+        // Top GPU-only scroll progress bar (scaleX transform)
+        if (progressRef.current) {
+          gsap.fromTo(
+            progressRef.current,
+            { scaleX: 0 },
+            {
+              scaleX: 1,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: root,
+                start: 'top top',
+                end: 'bottom bottom',
+                scrub: true,
+              },
+            }
+          );
+        }
+
+        // Subtle background contour parallax (transform yPercent only)
+        gsap.to('.hero-topo-layer', {
+          yPercent: 16,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: '.hero-section',
+            start: 'top top',
+            end: 'bottom top',
+            scrub: true,
+          },
+        });
+      }, rootRef);
+
+      if (document.fonts && document.fonts.ready) {
+        void document.fonts.ready.then(() => {
+          ScrollTrigger.refresh();
+          lenis?.resize();
+        });
+      }
+
+      return () => {
+        anchorCleanups.forEach((fn) => fn());
+        anchorCleanups.length = 0;
+        if (tickerUpdate) {
+          gsap.ticker.remove(tickerUpdate);
+          tickerUpdate = null;
+        }
+        lenis?.destroy();
+        lenis = null;
+        ctx.revert();
+      };
+    });
+
+    return () => {
+      mm.revert();
+    };
+  }, []);
+
+  return (
+    <div ref={rootRef} className="relative min-h-screen overflow-x-clip bg-[#060C09] text-white">
+      {/* GPU Scroll Progress Hairline */}
+      <div
+        ref={progressRef}
+        aria-hidden="true"
+        className="fixed top-0 left-0 right-0 z-50 h-[2px] origin-left bg-gradient-to-r from-cyan-400 via-lime-400 to-emerald-400"
+        style={{ transform: 'scaleX(0)' }}
+      />
+
+      {/* Self-Contained Ambient Topographic & Gradient Backdrop */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 70% 50% at 18% 12%, rgba(20, 83, 45, 0.42), transparent 60%), radial-gradient(ellipse 55% 45% at 84% 22%, rgba(8, 145, 178, 0.24), transparent 58%), radial-gradient(ellipse 65% 45% at 50% 90%, rgba(16, 185, 129, 0.14), transparent 65%), #060C09',
+          }}
+        />
+        <svg
+          viewBox="0 0 1440 900"
+          preserveAspectRatio="xMidYMid slice"
+          className="hero-topo-layer absolute inset-0 h-full w-full opacity-[0.16]"
+        >
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+            <path
+              key={i}
+              d={`M -80 ${120 + i * 115} C 320 ${40 + i * 105}, 640 ${220 + i * 110}, 1020 ${90 + i * 115} S 1380 ${190 + i * 110}, 1520 ${130 + i * 115}`}
+              fill="none"
+              stroke={i % 2 === 0 ? '#22d3ee' : '#84cc16'}
+              strokeWidth="1"
+              strokeOpacity="0.45"
+            />
+          ))}
+        </svg>
+      </div>
+
+      {/* SECTION 1: KINETIC HERO + WEIGHTLESS 3D GLASS STACK */}
+      <section className="hero-section relative mx-auto flex min-h-screen max-w-7xl flex-col justify-center px-4 pt-28 pb-16 sm:px-8">
+        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+          {/* Left: Kinetic Word-by-Word Masked Typography */}
+          <div className="lg:col-span-6">
+            <div className="hero-badge inline-flex items-center gap-2 rounded-full border border-cyan-400/35 bg-cyan-400/10 px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-200">
+              <Atom className="h-3.5 w-3.5 text-cyan-300" />
+              Kanmani <span className="font-kannada text-lime-300">ಕಣ್ಮಣಿ</span> · Quantum Agri-Robotics
             </div>
 
-            <h1 className="mt-5 text-4xl font-extrabold tracking-tight text-white sm:text-6xl leading-[1.06]">
-              4-Qubit Quantum Vision &amp;{' '}
-              <span className="bg-gradient-to-r from-cyan-300 via-lime-300 to-emerald-400 bg-clip-text text-transparent">
-                Live Gazebo Rover
+            <h1 className="mt-6 text-4xl font-extrabold leading-[1.05] tracking-tight text-white sm:text-5xl xl:text-[3.75rem]">
+              <span className="block">
+                {HERO_LINE_1.map((word) => (
+                  <span key={word} className="mr-[0.28em] inline-block overflow-hidden align-bottom pb-1">
+                    <span className="hero-word inline-block bg-gradient-to-r from-cyan-300 via-lime-300 to-emerald-300 bg-clip-text text-transparent">
+                      {word}
+                    </span>
+                  </span>
+                ))}
+              </span>
+              <span className="block">
+                {HERO_LINE_2.map((word) => (
+                  <span key={word} className="mr-[0.28em] inline-block overflow-hidden align-bottom pb-1">
+                    <span className="hero-word inline-block text-white">{word}</span>
+                  </span>
+                ))}
               </span>
             </h1>
 
-            <p className="mt-5 max-w-2xl text-base sm:text-lg leading-relaxed text-white/80">
-              Closed-loop autonomous crop inspection powered by our primary 4-Qubit PennyLane
-              Entangled Data-Re-Uploading Quantum Classifier on real PlantVillage tomato leaves,
-              linked live to a 3D Gazebo Harmonic rover with 360° LiDAR, dual 4-DOF arms, and
-              bilingual Kannada/English voice intelligence.
+            <p className="hero-copy mt-6 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
+              Primary 4-qubit PennyLane Entangled Data-Re-Uploading classification ({stats.qAcc} on
+              n={stats.n} deduplicated PlantVillage leaves with only {stats.qParams} trainable
+              parameters), live-linked to a 3D Gazebo Harmonic rover with 360° LiDAR and locked
+              Kannada/English voice intelligence.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <Link
                 to={user ? '/kanmani-rover' : '/login'}
-                className="group inline-flex items-center gap-3 rounded-full bg-lime-400 pl-6 pr-2 py-2 text-sm sm:text-base font-bold text-[#0A100C] shadow-lg transition-all hover:bg-lime-300"
+                className="hero-cta group inline-flex items-center gap-3 rounded-full bg-lime-400 py-2 pl-6 pr-2 text-sm font-extrabold text-[#07100B] transition-transform hover:scale-[1.02] active:scale-[0.98]"
               >
-                <span>Launch 3D Gazebo &amp; Quantum Hub</span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0A100C] text-lime-300 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                <span>Launch 3D Gazebo Twin</span>
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#07100B] text-lime-300 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
                   <ArrowUpRight className="h-4 w-4" />
                 </span>
               </Link>
 
               <Link
                 to={user ? '/predict' : '/login'}
-                className="group inline-flex items-center gap-3 rounded-full border border-cyan-400/40 bg-cyan-500/15 pl-5 pr-2 py-2 text-sm sm:text-base font-semibold text-cyan-200 backdrop-blur-md transition-all hover:bg-cyan-500/25"
+                className="hero-cta group inline-flex items-center gap-2.5 rounded-full border border-cyan-400/40 bg-cyan-500/15 px-5 py-3 text-sm font-bold text-cyan-200 backdrop-blur-md transition-transform hover:scale-[1.02] active:scale-[0.98]"
               >
                 <Atom className="h-4 w-4 text-cyan-300" />
-                <span>Quantum Leaf Disease Lab</span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-cyan-400 text-slate-950 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                  <ArrowUpRight className="h-4 w-4" />
-                </span>
+                <span>Quantum Disease Lab</span>
               </Link>
             </div>
+
+            <a
+              href="#solutions"
+              className="hero-copy mt-10 inline-flex items-center gap-2 font-mono text-xs text-slate-400 hover:text-lime-300 transition-colors"
+            >
+              <ArrowDown className="h-3.5 w-3.5" /> Scroll to scrub the 3-stage quantum mission
+            </a>
           </div>
 
-          {/* REAL MEASURED METRICS STRIP */}
-          <div className="mt-8 grid gap-4 sm:grid-cols-3">
-            {[
-              {
-                value: liveStats.qAcc,
-                label: 'Primary 4-Qubit Quantum VQC',
-                detail: `Held-out real PlantVillage test (n=${liveStats.n}) using only ${liveStats.qParams} trainable parameters on PennyLane default.qubit`,
-                icon: Atom,
-              },
-              {
-                value: `${liveStats.qParams} vs 8.4M`,
-                label: 'Quantum Parameter Efficiency',
-                detail: `Entangled 4-qubit circuit matches ${liveStats.cAcc} ResNet18 CNN head with 100,000x fewer head parameters`,
-                icon: ShieldCheck,
-              },
-              {
-                value: '10 Hz 3D',
-                label: 'Live Gazebo Harmonic Twin',
-                detail: 'Bidirectional WebGL 3D digital twin synced live to Gazebo LiDAR, RGB camera, and dual 4-DOF rover arms',
-                icon: Radio,
-              },
-            ].map((metric) => {
-              const Icon = metric.icon;
-              return (
-                <div
-                  key={metric.label}
-                  className="rounded-2xl border border-emerald-400/20 bg-[#0F2417]/80 p-5 backdrop-blur-md shadow-glass"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-cyan-300/90">
-                      {metric.label}
-                    </span>
-                    <Icon className="h-5 w-5 text-lime-400" />
-                  </div>
-                  <div className="mt-2 text-3xl sm:text-4xl font-extrabold tabular-nums text-white">
-                    {metric.value}
-                  </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-white/70">{metric.detail}</p>
-                </div>
-              );
-            })}
+          {/* Right: Weightless 3D Glassmorphic Card Stack with Cursor Tilt */}
+          <div className="lg:col-span-6">
+            <HeroSpatialStack stats={stats} />
           </div>
         </div>
       </section>
 
-      {/* CORE MODULES */}
-      <section id="solutions" className="mx-auto max-w-7xl px-4 py-20 sm:px-8">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-lime-400">
-              Focused Quantum Robotics Stack
-            </span>
-            <h2 className="mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight">
-              Three Integrated Workspaces. Zero Bloat.
-            </h2>
-          </div>
-          <Link
-            to="/kanmani-rover"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-cyan-300 hover:text-cyan-200"
-          >
-            Open 3D Gazebo Digital Twin <ArrowUpRight className="h-4 w-4" />
-          </Link>
-        </div>
+      {/* SECTION 2: PINNED SCROLL-DRIVEN FEATURE SHOWCASE + SVG DRAW-ON CONNECTORS */}
+      <ScrollShowcasePinned stats={stats} />
 
-        <div id="ai-models" className="mt-10 grid gap-6 md:grid-cols-3">
-          <Link
-            to="/kanmani-rover"
-            className="group glass-panel rounded-3xl p-6 transition-all hover:border-lime-400/40 hover:-translate-y-1"
-          >
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-lime-400/15 text-lime-400">
-              <Radio className="h-6 w-6" />
-            </div>
-            <h3 className="mt-5 text-xl font-bold group-hover:text-lime-300 transition-colors">
-              3D Gazebo Rover Digital Twin
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-300">
-              Interactive Three.js 3D mirror of your live Gazebo Harmonic farmland world with 360°
-              LiDAR point clouds, A* detour paths, dual 4-DOF arms, and live RGB rover camera.
-            </p>
-          </Link>
+      {/* SECTION 3: INTERACTIVE SPATIAL BENTO GRID */}
+      <SpatialBentoGrid stats={stats} authenticated={Boolean(user)} />
 
-          <Link
-            to="/predict"
-            className="group glass-panel rounded-3xl p-6 transition-all hover:border-cyan-400/40 hover:-translate-y-1"
-          >
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-400/15 text-cyan-300">
-              <ScanLine className="h-6 w-6" />
-            </div>
-            <h3 className="mt-5 text-xl font-bold group-hover:text-cyan-300 transition-colors">
-              Primary Quantum VQC Disease Lab
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-300">
-              Classify real PlantVillage tomato leaves with our 4-qubit Entangled Data-Re-Uploading
-              PennyLane VQC alongside ResNet18 verification and safety discrepancy checks.
-            </p>
-          </Link>
-
-          <Link
-            to="/quantum-defense"
-            className="group glass-panel rounded-3xl p-6 transition-all hover:border-emerald-400/40 hover:-translate-y-1"
-          >
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-400/15 text-emerald-300">
-              <Cpu className="h-6 w-6" />
-            </div>
-            <h3 className="mt-5 text-xl font-bold group-hover:text-emerald-300 transition-colors">
-              Quantum Crop Defense &amp; Voice OS
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-300">
-              5-stage autonomous bio-synthesis workflow with explicit operator safety confirmation
-              and bilingual Kannada / English Kanmani voice intelligence.
-            </p>
-          </Link>
-        </div>
-
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#0B1510] px-6 py-4 text-xs text-slate-400">
+      {/* FOOTER */}
+      <footer className="mx-auto max-w-7xl px-4 pb-12 sm:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#0A140F]/80 px-6 py-4 text-xs text-slate-400 backdrop-blur-md">
           <span className="inline-flex items-center gap-2">
             <Sprout className="h-4 w-4 text-lime-400" />
             <strong className="text-white">Kanmani (ಕಣ್ಮಣಿ)</strong> · AgroSense AI Quantum Robotics
           </span>
-          <span className="inline-flex items-center gap-2 font-mono">
-            <Activity className="h-3.5 w-3.5 text-cyan-300" />
-            PennyLane default.qubit statevector · Gazebo Harmonic 8.15 · PlantVillage Tomato (n={liveStats.n})
-          </span>
+          <div className="flex flex-wrap items-center gap-4 font-mono text-[11px]">
+            <span className="inline-flex items-center gap-1.5 text-cyan-300">
+              <Activity className="h-3.5 w-3.5" />
+              4q Entangled VQC ({stats.qAcc} · {stats.qParams} params)
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-lime-300">
+              <Radio className="h-3.5 w-3.5" />
+              Gazebo Harmonic 8.15 Live Link
+            </span>
+          </div>
         </div>
-      </section>
+      </footer>
     </div>
   );
 };

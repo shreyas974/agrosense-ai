@@ -24,6 +24,59 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+.perspective-stage {
+  perspective: 1250px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.spatial-glass {
+  background: linear-gradient(
+    145deg,
+    rgba(16, 32, 24, 0.82) 0%,
+    rgba(8, 17, 13, 0.72) 100%
+  );
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.45),
+    0 1px 0 rgba(255, 255, 255, 0.12) inset;
+}
+
+.spatial-bento-card {
+  position: relative;
+  background: linear-gradient(
+    160deg,
+    rgba(15, 30, 22, 0.86) 0%,
+    rgba(7, 14, 11, 0.92) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.38),
+    0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.spatial-bento-card:hover {
+  transform: translate3d(0, -6px, 0) scale(1.012);
+}
+
+.spatial-bento-card:active {
+  transform: translate3d(0, -2px, 0) scale(0.996);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spatial-bento-card,
+  .spatial-bento-card:hover,
+  .spatial-bento-card:active {
+    transition: none;
+    transform: none;
+  }
+}
+
 .sand-card {
   background: #ffffff;
   border: 1px solid #e7e0d3;
