@@ -1,4 +1,4 @@
-"""FastAPI inference and Kanmani reporting server for AgroSense AI.
+"""FastAPI inference, unified WebSocket bridge (/ws/kanmani), and Kanmani TTS server.
 
 Startup (from repo root):
   .venv/bin/python -m uvicorn app.main:app --app-dir services/inference --host 127.0.0.1 --port 8000
@@ -13,20 +13,23 @@ import secrets
 import uuid
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 
+from .bridge import KanmaniBridgeHub
 from .kanmani import KANMANI_SYSTEM_PROMPT, generate_kanmani_report
 from .predictor import MAX_IMAGE_BYTES, PlantVillageInferenceEngine
 from .schemas import (
     SCHEMA_VERSION,
     HealthResponse,
+    KanmaniAudioRequest,
     KanmaniReportRequest,
     KanmaniReportResponse,
     PredictJsonRequest,
     PredictResponse,
 )
+from .tts import BilingualTTSEngine, TTSUnavailableError
 
 DEFAULT_ALLOWED_ORIGINS = [
     "http://localhost:3000",
@@ -54,13 +57,17 @@ def _verify_optional_token(authorization: str | None = Header(default=None)) -> 
         raise HTTPException(status_code=403, detail="Invalid inference token.")
 
 
-def create_app(engine: PlantVillageInferenceEngine | None = None) -> FastAPI:
+def create_app(
+    engine: PlantVillageInferenceEngine | None = None,
+    tts_engine: BilingualTTSEngine | None = None,
+) -> FastAPI:
     app = FastAPI(
-        title="AgroSense AI Inference & Kanmani Service",
-        version="1.0.0",
+        title="AgroSense AI · Kanmani Unified Inference & Robotics Bridge",
+        version="1.1.0",
         description=(
-            "Trained Classical ResNet18 + 4-qubit PennyLane VQC plant leaf inference "
-            "and bilingual (English/Kannada) Kanmani mission reporter."
+            "Trained Classical ResNet18 + 4-qubit PennyLane VQC plant leaf inference, "
+            "bilingual (English/Kannada) Kanmani voice & TTS engine, Gazebo telemetry bridge, "
+            "and real-time WebSocket stream (/ws/kanmani)."
         ),
     )
 
@@ -70,13 +77,29 @@ def create_app(engine: PlantVillageInferenceEngine | None = None) -> FastAPI:
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Content-Type", "Authorization", "X-Request-Id"],
+        expose_headers=["X-Kanmani-Voice", "X-Kanmani-Lang"],
     )
 
-    app.state.engine = engine if engine is not None else PlantVillageInferenceEngine()
+    resolved_engine = engine if engine is not None else PlantVillageInferenceEngine()
+    app.state.engine = resolved_engine
+    app.state.tts = tts_engine if tts_engine is not None else BilingualTTSEngine()
+    app.state.bridge = KanmaniBridgeHub(resolved_engine)
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
         return app.state.engine.health()
+
+    @app.get("/v1/metrics", dependencies=[Depends(_verify_optional_token)])
+    def metrics() -> dict[str, Any]:
+        hub: KanmaniBridgeHub = app.state.bridge
+        if hub.benchmark is None:
+            raise HTTPException(status_code=404, detail="Evaluation report not found.")
+        return hub.benchmark
+
+    @app.get("/v1/bridge/state", dependencies=[Depends(_verify_optional_token)])
+    def bridge_state() -> dict[str, Any]:
+        hub: KanmaniBridgeHub = app.state.bridge
+        return hub.snapshot()
 
     @app.get("/v1/samples", dependencies=[Depends(_verify_optional_token)])
     def list_samples() -> dict[str, Any]:
@@ -99,6 +122,7 @@ def create_app(engine: PlantVillageInferenceEngine | None = None) -> FastAPI:
     @app.post("/v1/predict", response_model=PredictResponse, dependencies=[Depends(_verify_optional_token)])
     async def predict(request: Request) -> PredictResponse:
         eng: PlantVillageInferenceEngine = app.state.engine
+        hub: KanmaniBridgeHub = app.state.bridge
         content_type = (request.headers.get("content-type") or "").lower()
         req_id_header = request.headers.get("x-request-id")
 
@@ -170,7 +194,7 @@ def create_app(engine: PlantVillageInferenceEngine | None = None) -> FastAPI:
             )
 
         try:
-            return eng.predict_image(
+            result = eng.predict_image(
                 raw_bytes,
                 request_id=request_id,
                 observation_id=observation_id,
@@ -179,6 +203,9 @@ def create_app(engine: PlantVillageInferenceEngine | None = None) -> FastAPI:
                 lang=lang,
                 voice=voice,
             )
+            hub.apply_prediction(result.model_dump())
+            await hub.broadcast()
+            return result
         except OverflowError as exc:
             raise HTTPException(status_code=413, detail=str(exc)) from exc
         except ValueError as exc:
@@ -190,6 +217,33 @@ def create_app(engine: PlantVillageInferenceEngine | None = None) -> FastAPI:
     def kanmani_report(payload: KanmaniReportRequest) -> KanmaniReportResponse:
         return generate_kanmani_report(payload)
 
+    @app.post("/v1/kanmani/audio", dependencies=[Depends(_verify_optional_token)])
+    async def kanmani_audio(payload: KanmaniAudioRequest) -> Response:
+        tts: BilingualTTSEngine = app.state.tts
+        try:
+            mp3_bytes, voice_id, eff_lang = await tts.synthesize_mp3(
+                payload.text,
+                lang=payload.lang,
+                voice=payload.voice,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except TTSUnavailableError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail=f"{exc} Use browser Web Speech API fallback.",
+            ) from exc
+
+        return Response(
+            content=mp3_bytes,
+            media_type="audio/mpeg",
+            headers={
+                "X-Kanmani-Voice": voice_id,
+                "X-Kanmani-Lang": eff_lang,
+                "Cache-Control": "no-store",
+            },
+        )
+
     @app.get("/v1/kanmani/prompt")
     def kanmani_prompt() -> dict[str, str]:
         return {
@@ -198,8 +252,28 @@ def create_app(engine: PlantVillageInferenceEngine | None = None) -> FastAPI:
             "systemPrompt": KANMANI_SYSTEM_PROMPT,
         }
 
+    @app.websocket("/ws/kanmani")
+    async def ws_kanmani(ws: WebSocket) -> None:
+        expected = os.environ.get("INFERENCE_API_TOKEN")
+        if expected:
+            token = ws.query_params.get("token") or ""
+            if not secrets.compare_digest(token, expected):
+                await ws.close(code=4401)
+                return
+
+        hub: KanmaniBridgeHub = app.state.bridge
+        await hub.connect(ws)
+        try:
+            while True:
+                msg = await ws.receive_json()
+                if isinstance(msg, dict):
+                    await hub.handle_client_message(ws, msg)
+        except WebSocketDisconnect:
+            hub.disconnect(ws)
+        except Exception:
+            hub.disconnect(ws)
+
     return app
 
 
 app = create_app()
-

@@ -134,6 +134,15 @@ class KanmaniReportRequest(BaseModel):
     dispenseProgressPct: float | None = Field(default=None, ge=0.0, le=100.0)
 
 
+class KanmaniAudioRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    schemaVersion: str = SCHEMA_VERSION
+    text: str = Field(min_length=1, max_length=1200)
+    lang: KanmaniLang = "en"
+    voice: KanmaniVoice = "FEMALE"
+
+
 class HealthResponse(BaseModel):
     schemaVersion: str = SCHEMA_VERSION
     status: Literal["ok", "degraded"]

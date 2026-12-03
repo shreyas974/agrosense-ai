@@ -72,6 +72,8 @@ for k,v in [('samples',360),('resolution',1),('min_angle',-math.pi),('max_angle'
 rg=sub(lidar,'range')
 for k,v in [('min',.15),('max',15),('resolution',.01)]:sub(rg,k,v)
 noise=sub(lidar,'noise');sub(noise,'type','gaussian');sub(noise,'mean',0);sub(noise,'stddev',.008)
+camera=sub(chassis,'sensor',name='inspection_rgb',type='camera');sub(camera,'pose','.5 0 .53 0 0 0');sub(camera,'topic','/kanmani/camera');sub(camera,'update_rate',5);sub(camera,'always_on','true')
+cam=sub(camera,'camera');sub(cam,'horizontal_fov',1.1);image=sub(cam,'image');sub(image,'width',320);sub(image,'height',240);sub(image,'format','R8G8B8');clip=sub(cam,'clip');sub(clip,'near',.05);sub(clip,'far',30)
 sys=sub(world,'plugin',filename='gz-sim-sensors-system',name='gz::sim::systems::Sensors');sub(sys,'render_engine','ogre2')
 # Two independently controlled 4-DOF manipulators, each with a fixed twin-finger tool.
 for side,y in [('left',.3),('right',-.3)]:
