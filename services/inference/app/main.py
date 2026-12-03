@@ -20,6 +20,7 @@ from pydantic import ValidationError
 
 from .auth import AuthManager, AuthResponse, LoginRequest, RegisterRequest, UserProfile
 from .bridge import KanmaniBridgeHub
+from .farm_fixtures import create_farm_fixtures_router
 from .kanmani import KANMANI_SYSTEM_PROMPT, generate_kanmani_report
 from .predictor import MAX_IMAGE_BYTES, PlantVillageInferenceEngine
 from .qml_advisor import KanmaniChatRequest, KanmaniChatResponse, answer_farming_question
@@ -91,6 +92,7 @@ def create_app(
     app.state.tts = tts_engine if tts_engine is not None else BilingualTTSEngine()
     app.state.bridge = KanmaniBridgeHub(resolved_engine)
     app.state.auth = auth_manager if auth_manager is not None else AuthManager()
+    app.include_router(create_farm_fixtures_router())
 
     @app.get("/health", response_model=HealthResponse)
     @app.get("/api/health", response_model=HealthResponse)
@@ -386,7 +388,7 @@ def create_app(
             raise HTTPException(status_code=503, detail=f"Gazebo camera unreachable: {exc}") from exc
 
     @app.post("/api/mission/start", dependencies=[Depends(_verify_optional_token)])
-    async def api_mission_start(mode: str = Query(default="inspect", pattern="^(inspect|start)$")) -> dict[str, Any]:
+    async def api_mission_start(mode: str = Query(default="inspect", pattern="^(inspect|start|return-camp)$")) -> dict[str, Any]:
         hub: KanmaniBridgeHub = app.state.bridge
         try:
             async with httpx.AsyncClient(timeout=2.5) as client:
@@ -398,6 +400,10 @@ def create_app(
             raise
         except Exception as exc:
             raise HTTPException(status_code=503, detail=f"Gazebo controller unreachable: {exc}") from exc
+
+    @app.post("/api/mission/return-camp", dependencies=[Depends(_verify_optional_token)])
+    async def api_mission_return_camp() -> dict[str, Any]:
+        return await api_mission_start(mode="return-camp")
 
     @app.post("/api/mission/stop", dependencies=[Depends(_verify_optional_token)])
     async def api_mission_stop() -> dict[str, Any]:

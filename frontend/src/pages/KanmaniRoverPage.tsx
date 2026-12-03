@@ -10,6 +10,7 @@ import {
   FlaskConical,
   Play,
   Radio,
+  RefreshCw,
   Square,
   Tractor,
   Upload,
@@ -169,8 +170,15 @@ export const KanmaniRoverPage: React.FC = () => {
       if (closed) return;
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
-      ws.onopen = () => setWsConnected(true);
+      ws.onopen = () => {
+        if (closed) {
+          ws.close();
+          return;
+        }
+        setWsConnected(true);
+      };
       ws.onmessage = (ev) => {
+        if (closed) return;
         try {
           const msg = JSON.parse(String(ev.data)) as { type?: string; data?: BridgeState };
           if (msg.type === 'state' && msg.data) {
@@ -182,17 +190,25 @@ export const KanmaniRoverPage: React.FC = () => {
         }
       };
       ws.onclose = () => {
-        setWsConnected(false);
-        if (!closed) timer = window.setTimeout(connect, 2500);
+        if (!closed) {
+          setWsConnected(false);
+          timer = window.setTimeout(connect, 2500);
+        }
       };
-      ws.onerror = () => setWsConnected(false);
+      ws.onerror = () => {
+        if (!closed) setWsConnected(false);
+      };
     };
 
     connect();
     return () => {
       closed = true;
       if (timer) window.clearTimeout(timer);
-      wsRef.current?.close();
+      const sock = wsRef.current;
+      wsRef.current = null;
+      if (sock && sock.readyState === WebSocket.OPEN) {
+        sock.close();
+      }
     };
   }, [loadStatic]);
 
@@ -202,7 +218,7 @@ export const KanmaniRoverPage: React.FC = () => {
     return () => window.clearInterval(id);
   }, [bridge?.rover.cameraReady]);
 
-  const sendGazeboCmd = async (mode: 'inspect' | 'start' | 'stop') => {
+  const sendGazeboCmd = async (mode: 'inspect' | 'start' | 'return-camp' | 'stop') => {
     setError('');
     try {
       const url = mode === 'stop' ? `${API_BASE}/api/mission/stop` : `${API_BASE}/api/mission/start?mode=${mode}`;
@@ -333,6 +349,13 @@ export const KanmaniRoverPage: React.FC = () => {
               className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-4 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25"
             >
               <Tractor className="h-3.5 w-3.5" /> Treatment Demo (SIM)
+            </button>
+            <button
+              type="button"
+              onClick={() => void sendGazeboCmd('return-camp')}
+              className="inline-flex items-center gap-2 rounded-full border border-sky-400/40 bg-sky-500/15 px-4 py-2 text-xs font-bold text-sky-200 hover:bg-sky-500/25"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Return to Camp
             </button>
             <button
               type="button"

@@ -153,7 +153,7 @@ def drive(points):
    error=math.atan2(math.sin(math.atan2(dy,dx)-yaw),math.cos(math.atan2(dy,dx)-yaw))
    clearance=state['frontClearance']
    linear=min(.65,math.hypot(goal[0]-x,goal[1]-y))*max(0,math.cos(error)) if abs(error)<.45 else 0
-   if clearance<1.45:linear=0;replan_at=0
+   if clearance<1.45 and abs(error)<.5:linear=0;replan_at=min(replan_at,time.monotonic()+.6)
    velocity(linear,max(-.75,min(.75,2*error)));time.sleep(.05)
   velocity()
  state['plannedPath']=[]
@@ -219,11 +219,24 @@ def mission():
   velocity();state['running']=False
   (ROOT/'last-run.json').write_text(json.dumps(state,indent=2))
 
-def start(inspection=False):
+def return_to_camp():
+ try:
+  update_kanmani('STAGE_3_RETURN_TO_CAMP','RETURN_TO_CAMP')
+  event('RETURNING TO BASE CAMP (-9, 0)')
+  drive([(-9,0)]);turn_to(0)
+  update_kanmani('MISSION_COMPLETE','PARKED_AT_CAMP')
+  event('PARKED AT BASE CAMP — ready for next mission')
+ except Exception as exc:
+  update_kanmani('EMERGENCY_STOP','HALT_AND_RESET_REQUIRED');event(str(exc))
+ finally:
+  velocity();state['running']=False
+  (ROOT/'last-run.json').write_text(json.dumps(state,indent=2))
+
+def start(inspection=False,return_camp=False):
  with lock:
   if state['running'] or time.monotonic()-last_pose>3 or time.monotonic()-last_scan>2:return False
-  if math.hypot(state['x']+9,state['y'])>.6:return False
-  state['running']=True;stop.clear();threading.Thread(target=inspect_field if inspection else mission,daemon=True).start();return True
+  target_fn=return_to_camp if return_camp else (inspect_field if inspection else mission)
+  state['running']=True;stop.clear();threading.Thread(target=target_fn,daemon=True).start();return True
 
 class Handler(BaseHTTPRequestHandler):
  def log_message(self,*args):pass
@@ -246,9 +259,10 @@ class Handler(BaseHTTPRequestHandler):
   if self.headers.get('Origin') not in (None,'http://localhost:8765','http://127.0.0.1:8765'):self.send_error(403);return
   if self.path=='/inspect':ok=start(inspection=True)
   elif self.path=='/start':ok=start()
+  elif self.path=='/return-camp':ok=start(return_camp=True)
   elif self.path=='/stop':stop.set();velocity();ok=True
   else:self.send_error(404);return
-  self.send_response(200 if ok else 409);self.end_headers();self.wfile.write(b'OK' if ok else b'Rover must be connected, idle, and at camp.')
+  self.send_response(200 if ok else 409);self.end_headers();self.wfile.write(b'OK' if ok else b'Rover must be connected and idle.')
 
 node=Node();publisher=node.advertise('/agrosense/cmd_vel',Twist)
 node.subscribe(Pose_V,'/model/agro_rover/pose',pose_cb)

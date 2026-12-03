@@ -304,3 +304,73 @@ def test_optional_bearer_token_protection(monkeypatch) -> None:
     assert client.get("/v1/samples").status_code == 401
     assert client.get("/v1/samples", headers={"Authorization": "Bearer wrong"}).status_code == 403
     assert client.get("/v1/samples", headers={"Authorization": "Bearer secret-test-token"}).status_code == 200
+
+
+def test_deterministic_farm_fixture_endpoints_eliminate_frontend_404s() -> None:
+    client = TestClient(create_app(StubEngine()))
+
+    r_fields = client.get("/api/fields")
+    assert r_fields.status_code == 200
+    f_body = r_fields.json()
+    assert f_body["fixtureMode"] is True
+    assert len(f_body["fields"]) == 6
+
+    r_ops = client.get("/api/operations/overview")
+    assert r_ops.status_code == 200
+    assert r_ops.json()["fixtureMode"] is True
+
+    r_water = client.post("/api/fields/field-2/water")
+    assert r_water.status_code == 200
+    assert r_water.json()["field"]["irrigationActive"] is True
+
+    r_snooze = client.post("/api/fields/field-2/alerts/snooze", json={"minutes": 60})
+    assert r_snooze.status_code == 200
+    assert r_snooze.json()["field"]["alert"]["snoozedUntil"] is not None
+
+    r_task = client.patch("/api/operations/tasks/task-1/toggle")
+    assert r_task.status_code == 200
+    assert r_task.json()["task"]["completed"] is True
+
+    r_crop = client.post(
+        "/api/predict/crop",
+        json={
+            "nitrogen": 95,
+            "phosphorus": 55,
+            "potassium": 65,
+            "temperature": 23,
+            "humidity": 65,
+            "ph": 6.5,
+            "rainfall": 90,
+        },
+    )
+    assert r_crop.status_code == 200
+    assert "Fixture" in r_crop.json()["modelVersion"]
+
+    r_soil = client.post(
+        "/api/predict/soil",
+        json={
+            "nitrogen": 90,
+            "phosphorus": 50,
+            "potassium": 55,
+            "ph": 6.5,
+            "organicCarbon": 1.8,
+            "moistureKpa": 28,
+            "ec": 0.9,
+        },
+    )
+    assert r_soil.status_code == 200
+    assert "Fixture" in r_soil.json()["modelVersion"]
+
+    r_yield = client.post(
+        "/api/predict/yield",
+        json={
+            "crop": "Heirloom Tomato",
+            "areaHa": 10.0,
+            "rainfallMm": 95,
+            "fertilizerKgHa": 140,
+            "avgTempC": 23,
+            "irrigationCoveragePct": 85,
+        },
+    )
+    assert r_yield.status_code == 200
+    assert "Fixture" in r_yield.json()["modelVersion"]
