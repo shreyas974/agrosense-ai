@@ -13,6 +13,10 @@ checkpoints/
 *.pth
 *.onnx
 service-account*.json
+*firebase-adminsdk*.json
+serviceAccountKey*.json
+*.db
+*.sqlite
 firebase-debug.log*
 firestore-debug.log*
 ui-debug.log*
