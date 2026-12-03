@@ -101,7 +101,7 @@ export const AppNavbar: React.FC = () => {
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((v) => !v)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-subtle bg-surface text-ink md:hidden"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border-subtle bg-surface text-ink md:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -117,7 +117,7 @@ export const AppNavbar: React.FC = () => {
                     key={item.path}
                     to={item.path}
                     onClick={() => setMobileOpen(false)}
-                    className={`rounded-xl px-4 py-2.5 font-display text-sm font-semibold ${
+                    className={`flex min-h-11 items-center rounded-xl px-4 py-2.5 font-display text-sm font-semibold ${
                       active ? 'bg-ink text-accent-contrast' : 'text-ink hover:bg-elevated'
                     }`}
                   >
@@ -128,7 +128,7 @@ export const AppNavbar: React.FC = () => {
               <Link
                 to={user ? '/kanmani-rover' : '/login'}
                 onClick={() => setMobileOpen(false)}
-                className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 font-display text-sm font-semibold text-accent-contrast"
+                className="mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 font-display text-sm font-semibold text-accent-contrast"
               >
                 Open 3D Gazebo Twin <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </Link>
@@ -242,7 +242,7 @@ export const AppNavbar: React.FC = () => {
             type="button"
             aria-label="Toggle light and dark theme"
             onClick={toggleTheme}
-            className={`inline-flex items-center justify-center rounded-full border p-2 text-xs font-medium transition-colors ${
+            className={`inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center rounded-full border p-2 text-xs font-medium transition-colors ${
               isLight
                 ? 'border-border-subtle bg-surface text-ink hover:bg-elevated'
                 : 'border-specimen-border bg-specimen-elevated text-specimen-text hover:border-specimen-accent/50'
@@ -259,7 +259,7 @@ export const AppNavbar: React.FC = () => {
                 navigate('/login');
               }}
               title={`Signed in as ${user.email} — sign out`}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+              className={`inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${
                 isLight
                   ? 'border-border-subtle bg-surface text-ink'
                   : 'border-specimen-border bg-specimen-elevated text-specimen-text'
@@ -271,7 +271,7 @@ export const AppNavbar: React.FC = () => {
           ) : (
             <Link
               to="/login"
-              className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-accent-contrast"
+              className="inline-flex min-h-11 sm:min-h-0 items-center gap-1 rounded-full bg-accent px-3.5 py-1.5 text-xs font-bold text-accent-contrast"
             >
               <LogIn className="h-3.5 w-3.5" aria-hidden="true" /> Sign In
             </Link>
@@ -280,7 +280,7 @@ export const AppNavbar: React.FC = () => {
       </div>
 
       {/* Compact mobile console nav */}
-      <div className="flex xl:hidden items-center justify-around overflow-x-auto border-t border-specimen-border px-2 py-1.5 text-[11px]">
+      <div className="flex xl:hidden items-center justify-around gap-1 overflow-x-auto border-t border-specimen-border px-2 py-1 text-[11px]">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = location.pathname === item.path;
@@ -288,15 +288,15 @@ export const AppNavbar: React.FC = () => {
             <Link
               key={item.path}
               to={item.path}
-              className={`flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 font-medium ${
+              className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 py-2 font-medium ${
                 active
                   ? isLight
                     ? 'bg-ink text-accent-contrast'
                     : 'bg-specimen-elevated text-specimen-accent'
-                  : 'opacity-75'
+                  : 'opacity-80'
               }`}
             >
-              <Icon className="h-3 w-3" aria-hidden="true" />
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
               {item.label}
             </Link>
           );
