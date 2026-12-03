@@ -4,7 +4,12 @@
 
 @layer base {
   body {
-    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Kannada', 'Inter', system-ui, -apple-system, sans-serif;
+  }
+  code,
+  pre,
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 }
 
@@ -13,7 +18,7 @@
 }
 
 .glass-panel {
-  background: rgba(18, 26, 20, 0.78);
+  background: rgba(14, 23, 18, 0.8);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -25,7 +30,6 @@
   box-shadow: 0 10px 30px rgba(20, 83, 45, 0.06);
 }
 
-/* Custom sleek scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -39,4 +43,10 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(132, 204, 22, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
 }

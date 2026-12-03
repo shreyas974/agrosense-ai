@@ -68,12 +68,22 @@ class BilingualTTSEngine:
                     chunks.append(bytes(chunk["data"]))
             return b"".join(chunks)
 
-        try:
-            audio_bytes = await asyncio.wait_for(_collect(), timeout=timeout_s)
-        except Exception as exc:
-            raise TTSUnavailableError(f"Neural TTS unavailable ({type(exc).__name__}): {exc}") from exc
-
+        last_exc: Exception | None = None
+        audio_bytes = b""
+        for attempt in range(2):
+            try:
+                audio_bytes = await asyncio.wait_for(_collect(), timeout=timeout_s)
+                if audio_bytes:
+                    break
+            except Exception as exc:
+                last_exc = exc
+                if attempt == 0:
+                    await asyncio.sleep(0.35)
         if not audio_bytes:
+            if last_exc is not None:
+                raise TTSUnavailableError(
+                    f"Neural TTS unavailable ({type(last_exc).__name__}): {last_exc}"
+                ) from last_exc
             raise TTSUnavailableError("Neural TTS returned empty audio stream.")
 
         self._cache[cache_key] = audio_bytes

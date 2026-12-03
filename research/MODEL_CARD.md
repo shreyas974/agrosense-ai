@@ -1,6 +1,6 @@
 # AgroSense AI — PlantVillage Tomato Model Card
 
-Generated: 2026-12-03T13:18:50.231864+00:00
+Generated: 2026-12-03T17:56:19.760778+00:00
 
 ## 1. Dataset & Leakage Controls
 - **Dataset:** PlantVillage Tomato (4-class color subset)
@@ -15,10 +15,10 @@ Generated: 2026-12-03T13:18:50.231864+00:00
 
 | Model | Features | Test Accuracy | Macro F1 | Training Time (s) | Notes |
 | --- | --- | ---: | ---: | ---: | --- |
-| **Classical CNN (`ResNet18 + LR`)** | 512-d frozen ResNet18 | 0.8690 | 0.8680 | 0.089 | Full CNN embeddings; e2e mean latency 27.64 ms |
-| **Classical PCA-4 LR** | 4-d PCA (same as QML) | 0.6905 | 0.6897 | 0.1099 | Same 4-d compressed input as VQC |
-| **Classical PCA-4 MLP** | 4-d PCA (same as QML) | 0.6786 | 0.6769 | 0.3204 | MLP(16, 8) on same 4-d input |
-| **Quantum 4-Qubit VQC (PennyLane)** | 4-d PCA -> RY angles | 0.7024 | 0.7060 | 11.018 | Best val seed `42`; QNode mean latency 10.41 ms |
+| **Classical CNN (`ResNet18 + LR`)** | 512-d frozen ResNet18 | 0.8690 | 0.8680 | 0.144 | Full CNN embeddings; e2e mean latency 29.64 ms |
+| **Classical PCA-4 LR** | 4-d PCA (same as QML) | 0.6905 | 0.6897 | 0.1364 | Same 4-d compressed input as VQC |
+| **Classical PCA-4 MLP** | 4-d PCA (same as QML) | 0.7143 | 0.7102 | 0.7315 | MLP(16, 8) on same 4-d input |
+| **Quantum 4-Qubit VQC (PennyLane)** | 4-d PCA -> RY angles | 0.7024 | 0.7060 | 11.788 | Best val seed `42`; QNode mean latency 10.38 ms |
 
 ## 3. Quantum Circuit Specification & Multi-Seed Runs
 - **Simulator:** pennylane.default.qubit (classical statevector simulator) (PennyLane `0.42.3`)
@@ -29,9 +29,9 @@ Generated: 2026-12-03T13:18:50.231864+00:00
 
 | Seed | Val Macro F1 | Test Accuracy | Test Macro F1 | Wall-Clock (s) |
 | ---: | ---: | ---: | ---: | ---: |
-| 42 | 0.8085 | 0.7024 | 0.7060 | 11.018 |
-| 101 | 0.7964 | 0.7024 | 0.6959 | 11.272 |
-| 2026 | 0.8045 | 0.7024 | 0.7038 | 11.158 |
+| 42 | 0.8085 | 0.7024 | 0.7060 | 11.788 |
+| 101 | 0.7964 | 0.7024 | 0.6959 | 11.587 |
+| 2026 | 0.8045 | 0.7024 | 0.7038 | 11.537 |
 
 ## 4. Limitations & Honest Interpretation
 - PlantVillage images are studio/controlled single-leaf photos on uniform backgrounds; field lighting, occlusion, and unseen tomato cultivars/diseases are out-of-distribution and should be flagged as uncertain.

@@ -40,3 +40,17 @@ Last Updated: `2026-12-03T22:43:00+05:30`
 - **ROS 2:** `/opt/ros` is not installed on this Ubuntu host; live physics uses native **Gazebo Harmonic 8.15** (`gz sim` + `gz.transport13` + `gz.msgs10`) bridged directly into FastAPI `/ws/kanmani`.
 - **Teammate integration (Gates 1 & 3):** Coordinate with Jeeva (`jeeva/backend`) and Laxmi (`laxmi/frontend`) once root Next.js app and Firebase Auth/Firestore routes are scaffolded on `main`.
 - **Auto-checkpoint helper:** Run `./auto_commit.sh` (or schedule every 30 minutes) on `shreyas/ai-qml-simulation` to commit incremental work safely.
+
+---
+
+## Phase 1–5 Update (2026-12-03 23:40 +05:30)
+- **Merged `origin/laxmi/frontend` (`6304ae7`)**: All 37 files under `frontend/` cleanly integrated with zero conflicts (LandingPage, DashboardPage, OperationsPage, PredictPage, QuantumDefensePage, PredictionDrawer, PredictionSuite, FarmerAvatar).
+- **Upgraded Classical & Quantum Training (`research/training_metrics.json`)**:
+  - PyTorch augmented ResNet18 transfer head (`checkpoints/classical_crop_model.pth`): **88.10%** held-out PlantVillage test accuracy (21 epochs, early stopping).
+  - Classical ResNet18-LR (`checkpoints/classical_resnet18_head.joblib`): **86.90%** held-out test accuracy.
+  - 4-qubit PennyLane VQC (`checkpoints/quantum_qml_model.pth`, `checkpoints/quantum_vqc.pt`): **70.24%** test accuracy (0.7060 macro F1 across 40 epochs, seeds 42/101/2026; no quantum advantage claimed).
+- **Auth, Kanmani QML Advisor & Frontend Command Center**:
+  - Added JWT + PBKDF2-SHA256 SQLite auth (`/api/auth/register`, `/api/auth/login`, `/api/auth/me`, demo account `farmer@kanmani.ag` / `kanmani2026`).
+  - Added locked single-language (`en` / `kn`) Kanmani Farming & QML Knowledge Brain (`/api/kanmani/chat`, `/api/assistant/query`) + real PlantVillage `/api/predict/disease`.
+  - Upgraded `frontend/` with Plus Jakarta Sans + JetBrains Mono + Noto Sans Kannada typography, atmospheric Framer Motion `LoginPage`, protected routes, `KanmaniRoverPage` (live Gazebo radar/LiDAR map, live RGB camera + PlantVillage sample, 4-qubit PennyLane circuit diagram, Recharts training curves), and two-way `KanmaniVoiceAssistant` with mic STT, waveform visualizer, and neural TTS.
+- **Verified**: `pytest` **16/16 passed**, `simulation-lab` **10/10 tests passed**, `frontend` `tsc -b && vite build` clean, live E2E checks across `:5173`, `:3000`, `:8000`, and Gazebo `:8765` passed.

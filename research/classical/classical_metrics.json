@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "evaluatedAtUtc": "2026-12-03T13:17:16.213608+00:00",
+  "evaluatedAtUtc": "2026-12-03T17:55:40.059227+00:00",
   "device": "cpu",
   "dataset": {
     "name": "PlantVillage Tomato (4-class color subset)",
@@ -42,7 +42,7 @@
   },
   "embeddingExtraction": {
     "backbone": "ResNet18 (frozen ImageNet weights, 512-d)",
-    "elapsedSeconds": 10.141,
+    "elapsedSeconds": 19.161,
     "pca4ExplainedVarianceRatio": [
       0.0922,
       0.0724,
@@ -56,7 +56,7 @@
     "architecture": "Frozen ResNet18 (512-d) + Train-fitted StandardScaler + LogisticRegression",
     "selectedC": 0.5,
     "seed": 42,
-    "trainingSeconds": 0.0891,
+    "trainingSeconds": 0.1436,
     "validationMacroF1": 0.9398,
     "test": {
       "accuracy": 0.869,
@@ -116,17 +116,252 @@
       "testSamples": 84
     },
     "inferenceLatency": {
-      "meanMs": 27.64,
-      "p95Ms": 27.01,
+      "meanMs": 29.64,
+      "p95Ms": 36.08,
       "samplesTimed": 25
     },
     "scoreCalibration": "uncalibrated_softmax_probabilities"
+  },
+  "classicalPytorchTransferHead": {
+    "modelVersion": "classical-resnet18-pytorch-head-v1",
+    "architecture": "Frozen ResNet18 (512-d) + Augmented Transfer Head (128 GELU + Dropout + CosineAnnealingLR + EarlyStopping)",
+    "seed": 42,
+    "epochsRun": 21,
+    "trainingSeconds": 0.8848,
+    "bestValLoss": 0.096,
+    "test": {
+      "accuracy": 0.881,
+      "macroF1": 0.8826,
+      "perClass": {
+        "tomato_bacterial_spot": {
+          "precision": 0.9,
+          "recall": 0.8571,
+          "f1": 0.878,
+          "support": 21
+        },
+        "tomato_early_blight": {
+          "precision": 0.75,
+          "recall": 0.8571,
+          "f1": 0.8,
+          "support": 21
+        },
+        "tomato_healthy": {
+          "precision": 0.9524,
+          "recall": 0.9524,
+          "f1": 0.9524,
+          "support": 21
+        },
+        "tomato_late_blight": {
+          "precision": 0.9474,
+          "recall": 0.8571,
+          "f1": 0.9,
+          "support": 21
+        }
+      },
+      "confusionMatrix": [
+        [
+          18,
+          3,
+          0,
+          0
+        ],
+        [
+          2,
+          18,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          20,
+          0
+        ],
+        [
+          0,
+          2,
+          1,
+          18
+        ]
+      ],
+      "testSamples": 84
+    },
+    "curves": [
+      {
+        "epoch": 1,
+        "trainLoss": 0.5043,
+        "valLoss": 0.2915,
+        "trainAcc": 0.8159,
+        "valAcc": 0.881,
+        "valMacroF1": 0.8781
+      },
+      {
+        "epoch": 2,
+        "trainLoss": 0.1623,
+        "valLoss": 0.1847,
+        "trainAcc": 0.9565,
+        "valAcc": 0.9286,
+        "valMacroF1": 0.928
+      },
+      {
+        "epoch": 3,
+        "trainLoss": 0.08,
+        "valLoss": 0.143,
+        "trainAcc": 0.9847,
+        "valAcc": 0.9524,
+        "valMacroF1": 0.9524
+      },
+      {
+        "epoch": 4,
+        "trainLoss": 0.0395,
+        "valLoss": 0.1088,
+        "trainAcc": 0.9949,
+        "valAcc": 0.9643,
+        "valMacroF1": 0.964
+      },
+      {
+        "epoch": 5,
+        "trainLoss": 0.0187,
+        "valLoss": 0.1123,
+        "trainAcc": 1.0,
+        "valAcc": 0.9405,
+        "valMacroF1": 0.9398
+      },
+      {
+        "epoch": 6,
+        "trainLoss": 0.0197,
+        "valLoss": 0.1,
+        "trainAcc": 0.9974,
+        "valAcc": 0.9405,
+        "valMacroF1": 0.9389
+      },
+      {
+        "epoch": 7,
+        "trainLoss": 0.0191,
+        "valLoss": 0.1079,
+        "trainAcc": 0.9962,
+        "valAcc": 0.9524,
+        "valMacroF1": 0.9524
+      },
+      {
+        "epoch": 8,
+        "trainLoss": 0.0188,
+        "valLoss": 0.1518,
+        "trainAcc": 0.9962,
+        "valAcc": 0.9286,
+        "valMacroF1": 0.9273
+      },
+      {
+        "epoch": 9,
+        "trainLoss": 0.015,
+        "valLoss": 0.1518,
+        "trainAcc": 0.9974,
+        "valAcc": 0.9286,
+        "valMacroF1": 0.9279
+      },
+      {
+        "epoch": 10,
+        "trainLoss": 0.023,
+        "valLoss": 0.1112,
+        "trainAcc": 0.9962,
+        "valAcc": 0.9524,
+        "valMacroF1": 0.9521
+      },
+      {
+        "epoch": 11,
+        "trainLoss": 0.0133,
+        "valLoss": 0.1277,
+        "trainAcc": 0.9987,
+        "valAcc": 0.9405,
+        "valMacroF1": 0.9398
+      },
+      {
+        "epoch": 12,
+        "trainLoss": 0.0111,
+        "valLoss": 0.1059,
+        "trainAcc": 0.9987,
+        "valAcc": 0.9643,
+        "valMacroF1": 0.964
+      },
+      {
+        "epoch": 13,
+        "trainLoss": 0.012,
+        "valLoss": 0.096,
+        "trainAcc": 0.9987,
+        "valAcc": 0.9762,
+        "valMacroF1": 0.9759
+      },
+      {
+        "epoch": 14,
+        "trainLoss": 0.0123,
+        "valLoss": 0.1813,
+        "trainAcc": 0.9987,
+        "valAcc": 0.9286,
+        "valMacroF1": 0.9276
+      },
+      {
+        "epoch": 15,
+        "trainLoss": 0.011,
+        "valLoss": 0.1383,
+        "trainAcc": 0.9987,
+        "valAcc": 0.9524,
+        "valMacroF1": 0.9517
+      },
+      {
+        "epoch": 16,
+        "trainLoss": 0.0095,
+        "valLoss": 0.1589,
+        "trainAcc": 0.9962,
+        "valAcc": 0.9405,
+        "valMacroF1": 0.9389
+      },
+      {
+        "epoch": 17,
+        "trainLoss": 0.0043,
+        "valLoss": 0.119,
+        "trainAcc": 1.0,
+        "valAcc": 0.9524,
+        "valMacroF1": 0.9517
+      },
+      {
+        "epoch": 18,
+        "trainLoss": 0.0068,
+        "valLoss": 0.1114,
+        "trainAcc": 1.0,
+        "valAcc": 0.9524,
+        "valMacroF1": 0.9517
+      },
+      {
+        "epoch": 19,
+        "trainLoss": 0.0041,
+        "valLoss": 0.1112,
+        "trainAcc": 1.0,
+        "valAcc": 0.9524,
+        "valMacroF1": 0.9517
+      },
+      {
+        "epoch": 20,
+        "trainLoss": 0.0099,
+        "valLoss": 0.1272,
+        "trainAcc": 0.9962,
+        "valAcc": 0.9524,
+        "valMacroF1": 0.9517
+      },
+      {
+        "epoch": 21,
+        "trainLoss": 0.0061,
+        "valLoss": 0.1533,
+        "trainAcc": 0.9987,
+        "valAcc": 0.9524,
+        "valMacroF1": 0.9517
+      }
+    ]
   },
   "classicalPca4Logistic": {
     "modelVersion": "classical-pca4-lr-v1",
     "architecture": "Frozen ResNet18 -> PCA(4) + LogisticRegression",
     "seed": 42,
-    "trainingSeconds": 0.1099,
+    "trainingSeconds": 0.1364,
     "test": {
       "accuracy": 0.6905,
       "macroF1": 0.6897,
@@ -189,48 +424,48 @@
     "modelVersion": "classical-pca4-mlp-v1",
     "architecture": "Frozen ResNet18 -> PCA(4) + MLP(16, 8)",
     "seed": 42,
-    "trainingSeconds": 0.3204,
+    "trainingSeconds": 0.7315,
     "test": {
-      "accuracy": 0.6786,
-      "macroF1": 0.6769,
+      "accuracy": 0.7143,
+      "macroF1": 0.7102,
       "perClass": {
         "tomato_bacterial_spot": {
-          "precision": 0.6364,
-          "recall": 0.6667,
-          "f1": 0.6512,
+          "precision": 0.6667,
+          "recall": 0.7619,
+          "f1": 0.7111,
           "support": 21
         },
         "tomato_early_blight": {
-          "precision": 0.4762,
+          "precision": 0.5882,
           "recall": 0.4762,
-          "f1": 0.4762,
+          "f1": 0.5263,
           "support": 21
         },
         "tomato_healthy": {
-          "precision": 0.9091,
+          "precision": 0.9524,
           "recall": 0.9524,
-          "f1": 0.9302,
+          "f1": 0.9524,
           "support": 21
         },
         "tomato_late_blight": {
-          "precision": 0.6842,
-          "recall": 0.619,
-          "f1": 0.65,
+          "precision": 0.6364,
+          "recall": 0.6667,
+          "f1": 0.6512,
           "support": 21
         }
       },
       "confusionMatrix": [
         [
-          14,
-          4,
+          16,
+          1,
           0,
-          3
+          4
         ],
         [
-          7,
+          6,
           10,
           1,
-          3
+          4
         ],
         [
           1,
@@ -239,10 +474,10 @@
           0
         ],
         [
-          0,
-          7,
           1,
-          13
+          6,
+          0,
+          14
         ]
       ],
       "testSamples": 84

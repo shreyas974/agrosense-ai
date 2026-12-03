@@ -18,9 +18,11 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Res
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 
+from .auth import AuthManager, AuthResponse, LoginRequest, RegisterRequest, UserProfile
 from .bridge import KanmaniBridgeHub
 from .kanmani import KANMANI_SYSTEM_PROMPT, generate_kanmani_report
 from .predictor import MAX_IMAGE_BYTES, PlantVillageInferenceEngine
+from .qml_advisor import KanmaniChatRequest, KanmaniChatResponse, answer_farming_question
 from .schemas import (
     SCHEMA_VERSION,
     HealthResponse,
@@ -35,6 +37,8 @@ from .tts import BilingualTTSEngine, TTSUnavailableError
 DEFAULT_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
     "http://localhost:8765",
     "http://127.0.0.1:8765",
 ]
@@ -61,14 +65,15 @@ def _verify_optional_token(authorization: str | None = Header(default=None)) -> 
 def create_app(
     engine: PlantVillageInferenceEngine | None = None,
     tts_engine: BilingualTTSEngine | None = None,
+    auth_manager: AuthManager | None = None,
 ) -> FastAPI:
     app = FastAPI(
-        title="AgroSense AI · Kanmani Unified Inference & Robotics Bridge",
-        version="1.1.0",
+        title="AgroSense AI · Kanmani Unified Inference, Auth, Voice & Robotics Bridge",
+        version="1.2.0",
         description=(
             "Trained Classical ResNet18 + 4-qubit PennyLane VQC plant leaf inference, "
-            "bilingual (English/Kannada) Kanmani voice & TTS engine, Gazebo telemetry bridge, "
-            "and real-time WebSocket stream (/ws/kanmani)."
+            "JWT authentication, conversational Kannada/English Kanmani QML Farming Brain & TTS, "
+            "Gazebo live telemetry bridge, and real-time WebSocket stream (/ws/kanmani)."
         ),
     )
 
@@ -76,7 +81,7 @@ def create_app(
         CORSMiddleware,
         allow_origins=_allowed_origins(),
         allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
         allow_headers=["Content-Type", "Authorization", "X-Request-Id"],
         expose_headers=["X-Kanmani-Voice", "X-Kanmani-Lang"],
     )
@@ -85,10 +90,123 @@ def create_app(
     app.state.engine = resolved_engine
     app.state.tts = tts_engine if tts_engine is not None else BilingualTTSEngine()
     app.state.bridge = KanmaniBridgeHub(resolved_engine)
+    app.state.auth = auth_manager if auth_manager is not None else AuthManager()
 
     @app.get("/health", response_model=HealthResponse)
+    @app.get("/api/health", response_model=HealthResponse)
     def health() -> HealthResponse:
         return app.state.engine.health()
+
+    @app.post("/api/auth/register", response_model=AuthResponse)
+    def auth_register(payload: RegisterRequest) -> AuthResponse:
+        return app.state.auth.register(payload)
+
+    @app.post("/api/auth/login", response_model=AuthResponse)
+    def auth_login(payload: LoginRequest) -> AuthResponse:
+        return app.state.auth.login(payload)
+
+    @app.get("/api/auth/me", response_model=UserProfile)
+    def auth_me(authorization: str | None = Header(default=None)) -> UserProfile:
+        return app.state.auth.get_user_from_header(authorization)
+
+    @app.get("/v1/training-metrics")
+    @app.get("/api/training/metrics")
+    def training_metrics() -> dict[str, Any]:
+        path = app.state.engine.repo_root / "research" / "training_metrics.json"
+        if not path.exists():
+            raise HTTPException(status_code=404, detail="Training curves not found; run training scripts.")
+        import json
+
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    @app.post("/api/kanmani/chat", response_model=KanmaniChatResponse)
+    async def kanmani_chat(payload: KanmaniChatRequest) -> KanmaniChatResponse:
+        hub: KanmaniBridgeHub = app.state.bridge
+        return await answer_farming_question(payload, hub.snapshot())
+
+    @app.post("/api/assistant/query")
+    async def assistant_query(request: Request) -> dict[str, Any]:
+        body = await request.json()
+        transcript = str(body.get("transcript") or body.get("message") or "").strip()
+        if not transcript:
+            raise HTTPException(status_code=400, detail="Missing transcript.")
+        raw_lang = str(body.get("language") or body.get("lang") or "en").lower()
+        locked_lang = "kn" if raw_lang.startswith("kn") else "en"
+        raw_voice = str(body.get("voice") or "FEMALE").upper()
+        voice = "MALE" if raw_voice == "MALE" else "FEMALE"
+        hub: KanmaniBridgeHub = app.state.bridge
+        ans = await answer_farming_question(
+            KanmaniChatRequest(message=transcript, lang=locked_lang, voice=voice),
+            hub.snapshot(),
+        )
+        return {
+            "reply": ans.reply,
+            "spokenText": ans.spokenText,
+            "language": locked_lang,
+            "voice": ans.voice,
+            "intent": ans.topic,
+            "source": ans.source,
+            "actionBlock": ans.actionBlock,
+        }
+
+    @app.post("/api/predict/disease")
+    async def predict_disease_compat(request: Request) -> dict[str, Any]:
+        """Compatibility route for Laxmi's frontend PredictionSuite backed by real PlantVillage ML."""
+        eng: PlantVillageInferenceEngine = app.state.engine
+        hub: KanmaniBridgeHub = app.state.bridge
+        form = await request.form()
+        upload = form.get("file") or form.get("image")
+        preset_id = str(form.get("presetId") or "").strip()
+        sample_id: str | None = None
+
+        if upload is not None and hasattr(upload, "read"):
+            raw_bytes = await upload.read()
+        else:
+            samples = eng.list_public_samples()
+            if not samples:
+                raise HTTPException(status_code=503, detail="No PlantVillage sample available.")
+            idx = sum(ord(ch) for ch in preset_id) % len(samples) if preset_id else 0
+            sample_id = samples[idx]["sampleId"]
+            raw_bytes = eng.get_sample_image_bytes(sample_id)
+
+        try:
+            pred = eng.predict_image(
+                raw_bytes,
+                request_id=f"ui-{uuid.uuid4().hex[:10]}",
+                observation_id=f"ui-obs-{uuid.uuid4().hex[:8]}",
+                plant_id="T-01",
+                sample_id=sample_id,
+                lang="en",
+                voice="FEMALE",
+            )
+            hub.apply_prediction(pred.model_dump())
+            await hub.broadcast()
+        except OverflowError as exc:
+            raise HTTPException(status_code=413, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+        is_healthy = pred.predictedClass == "tomato_healthy"
+        is_uncertain = pred.predictedClass == "uncertain"
+        return {
+            "disease": pred.displayNameEn,
+            "diseaseKn": pred.displayNameKn,
+            "predictedClass": pred.predictedClass,
+            "confidence": round(pred.confidence * 100.0, 1),
+            "severity": "Low" if is_healthy else ("Review Required" if is_uncertain else "Moderate-High"),
+            "agreement": pred.agreement,
+            "classical": pred.classical.model_dump(),
+            "quantum": pred.quantum.model_dump(),
+            "latencyMs": pred.latencyMs,
+            "remedies": [
+                "Inspect lower foliage and improve canopy airflow.",
+                "Use morning root-zone drip irrigation to keep leaves dry.",
+                "Consult local agricultural extension before field chemical application (scores are uncalibrated).",
+            ],
+            "provenance": pred.provenance,
+        }
 
     @app.get("/v1/metrics", dependencies=[Depends(_verify_optional_token)])
     def metrics() -> dict[str, Any]:

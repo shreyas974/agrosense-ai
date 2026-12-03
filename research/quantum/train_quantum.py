@@ -126,14 +126,19 @@ def train_single_seed(
 
     X_tr = torch.tensor(Z_train, dtype=torch.float32)
     y_tr = torch.tensor(y_train, dtype=torch.long)
+    X_v = torch.tensor(Z_val, dtype=torch.float32)
+    y_v = torch.tensor(y_val, dtype=torch.long)
 
     t0 = time.perf_counter()
     best_val_f1 = -1.0
     best_state: dict[str, torch.Tensor] | None = None
+    curves: list[dict[str, float]] = []
 
-    for _epoch in range(epochs):
+    for epoch in range(1, epochs + 1):
         model.train()
         perm = torch.randperm(len(X_tr))
+        tr_loss_sum = 0.0
+        tr_correct = 0
         for start in range(0, len(X_tr), batch_size):
             idx = perm[start : start + batch_size]
             optimizer.zero_grad()
@@ -141,8 +146,24 @@ def train_single_seed(
             loss = criterion(logits, y_tr[idx])
             loss.backward()
             optimizer.step()
+            tr_loss_sum += float(loss.item()) * len(idx)
+            tr_correct += int((logits.argmax(dim=-1) == y_tr[idx]).sum().item())
 
+        model.eval()
+        with torch.no_grad():
+            val_logits = model(X_v)
+            val_loss = float(criterion(val_logits, y_v).item())
         val_metrics = evaluate_model(model, Z_val, y_val, classes)
+        curves.append(
+            {
+                "epoch": epoch,
+                "trainLoss": round(tr_loss_sum / max(1, len(X_tr)), 4),
+                "valLoss": round(val_loss, 4),
+                "trainAcc": round(tr_correct / max(1, len(X_tr)), 4),
+                "valAcc": val_metrics["accuracy"],
+                "valMacroF1": val_metrics["macroF1"],
+            }
+        )
         if val_metrics["macroF1"] >= best_val_f1:
             best_val_f1 = val_metrics["macroF1"]
             best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
@@ -160,6 +181,7 @@ def train_single_seed(
         "validationAccuracy": final_val["accuracy"],
         "validationMacroF1": final_val["macroF1"],
         "test": final_test,
+        "curves": curves,
     }
 
 
@@ -368,19 +390,17 @@ def main() -> None:
     circuit_specs = inspect_circuit_specs(best_model)
     circuit_latency = benchmark_quantum_latency(best_model, Z_test)
 
-    ckpt_path = args.checkpoints_dir / "quantum_vqc.pt"
-    torch.save(
-        {
-            "modelVersion": "quantum-vqc-4q-pennylane-v1",
-            "nQubits": N_QUBITS,
-            "nLayers": N_LAYERS,
-            "classes": classes,
-            "selectedSeed": best_run["seed"],
-            "stateDict": best_model.state_dict(),
-            "circuitSpecs": circuit_specs,
-        },
-        ckpt_path,
-    )
+    ckpt_payload = {
+        "modelVersion": "quantum-vqc-4q-pennylane-v1",
+        "nQubits": N_QUBITS,
+        "nLayers": N_LAYERS,
+        "classes": classes,
+        "selectedSeed": best_run["seed"],
+        "stateDict": best_model.state_dict(),
+        "circuitSpecs": circuit_specs,
+    }
+    torch.save(ckpt_payload, args.checkpoints_dir / "quantum_vqc.pt")
+    torch.save(ckpt_payload, args.checkpoints_dir / "quantum_qml_model.pth")
 
     quantum_metrics = {
         "schemaVersion": "1.0",
@@ -417,7 +437,33 @@ def main() -> None:
             args.evaluation_out,
             args.model_card_out,
         )
-        print(f"Wrote {args.evaluation_out} and {args.model_card_out}", flush=True)
+        training_curves_out = args.evaluation_out.parent / "training_metrics.json"
+        training_curves_out.write_text(
+            json.dumps(
+                {
+                    "schemaVersion": "1.0",
+                    "generatedAtUtc": datetime.now(timezone.utc).isoformat(),
+                    "dataset": classical_metrics["dataset"],
+                    "classical": {
+                        "fullCnnLr": classical_metrics["classicalFullCnn"],
+                        "pytorchTransferHead": classical_metrics.get("classicalPytorchTransferHead"),
+                        "pca4Logistic": classical_metrics["classicalPca4Logistic"],
+                        "pca4Mlp": classical_metrics["classicalPca4Mlp"],
+                    },
+                    "quantum": {
+                        "selectedModel": quantum_metrics["selectedModel"],
+                        "circuitSpecs": quantum_metrics["circuitSpecs"],
+                        "seedRuns": [
+                            {k: v for k, v in run.items() if k != "curves"}
+                            for run in quantum_metrics["seedRuns"]
+                        ],
+                    },
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        print(f"Wrote {args.evaluation_out}, {training_curves_out}, and {args.model_card_out}", flush=True)
 
 
 if __name__ == "__main__":

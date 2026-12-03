@@ -1,0 +1,1075 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAtUtc": "2026-12-03T17:56:19.763468+00:00",
+  "dataset": {
+    "name": "PlantVillage Tomato (4-class color subset)",
+    "sourceRepository": "https://github.com/spMohanty/PlantVillage-Dataset",
+    "commitSha": "7f7ecc7e1eaca78107e3affe7cb5abd9427e139a",
+    "license": "CC0 / Public academic benchmark (Hughes & Salathe, 2015; spMohanty/PlantVillage-Dataset)",
+    "nearDuplicatesRemoved": 1,
+    "totals": {
+      "train": 391,
+      "val": 84,
+      "test": 84
+    },
+    "splitCounts": {
+      "train": {
+        "tomato_bacterial_spot": 97,
+        "tomato_early_blight": 98,
+        "tomato_healthy": 98,
+        "tomato_late_blight": 98
+      },
+      "val": {
+        "tomato_bacterial_spot": 21,
+        "tomato_early_blight": 21,
+        "tomato_healthy": 21,
+        "tomato_late_blight": 21
+      },
+      "test": {
+        "tomato_bacterial_spot": 21,
+        "tomato_early_blight": 21,
+        "tomato_healthy": 21,
+        "tomato_late_blight": 21
+      }
+    },
+    "classes": [
+      "tomato_bacterial_spot",
+      "tomato_early_blight",
+      "tomato_healthy",
+      "tomato_late_blight"
+    ]
+  },
+  "classical": {
+    "fullCnnLr": {
+      "modelVersion": "classical-resnet18-lr-v1",
+      "architecture": "Frozen ResNet18 (512-d) + Train-fitted StandardScaler + LogisticRegression",
+      "selectedC": 0.5,
+      "seed": 42,
+      "trainingSeconds": 0.1436,
+      "validationMacroF1": 0.9398,
+      "test": {
+        "accuracy": 0.869,
+        "macroF1": 0.868,
+        "perClass": {
+          "tomato_bacterial_spot": {
+            "precision": 0.7826,
+            "recall": 0.8571,
+            "f1": 0.8182,
+            "support": 21
+          },
+          "tomato_early_blight": {
+            "precision": 0.8333,
+            "recall": 0.7143,
+            "f1": 0.7692,
+            "support": 21
+          },
+          "tomato_healthy": {
+            "precision": 1.0,
+            "recall": 0.9524,
+            "f1": 0.9756,
+            "support": 21
+          },
+          "tomato_late_blight": {
+            "precision": 0.8696,
+            "recall": 0.9524,
+            "f1": 0.9091,
+            "support": 21
+          }
+        },
+        "confusionMatrix": [
+          [
+            18,
+            1,
+            0,
+            2
+          ],
+          [
+            5,
+            15,
+            0,
+            1
+          ],
+          [
+            0,
+            1,
+            20,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            20
+          ]
+        ],
+        "testSamples": 84
+      },
+      "inferenceLatency": {
+        "meanMs": 29.64,
+        "p95Ms": 36.08,
+        "samplesTimed": 25
+      },
+      "scoreCalibration": "uncalibrated_softmax_probabilities"
+    },
+    "pytorchTransferHead": {
+      "modelVersion": "classical-resnet18-pytorch-head-v1",
+      "architecture": "Frozen ResNet18 (512-d) + Augmented Transfer Head (128 GELU + Dropout + CosineAnnealingLR + EarlyStopping)",
+      "seed": 42,
+      "epochsRun": 21,
+      "trainingSeconds": 0.8848,
+      "bestValLoss": 0.096,
+      "test": {
+        "accuracy": 0.881,
+        "macroF1": 0.8826,
+        "perClass": {
+          "tomato_bacterial_spot": {
+            "precision": 0.9,
+            "recall": 0.8571,
+            "f1": 0.878,
+            "support": 21
+          },
+          "tomato_early_blight": {
+            "precision": 0.75,
+            "recall": 0.8571,
+            "f1": 0.8,
+            "support": 21
+          },
+          "tomato_healthy": {
+            "precision": 0.9524,
+            "recall": 0.9524,
+            "f1": 0.9524,
+            "support": 21
+          },
+          "tomato_late_blight": {
+            "precision": 0.9474,
+            "recall": 0.8571,
+            "f1": 0.9,
+            "support": 21
+          }
+        },
+        "confusionMatrix": [
+          [
+            18,
+            3,
+            0,
+            0
+          ],
+          [
+            2,
+            18,
+            0,
+            1
+          ],
+          [
+            0,
+            1,
+            20,
+            0
+          ],
+          [
+            0,
+            2,
+            1,
+            18
+          ]
+        ],
+        "testSamples": 84
+      },
+      "curves": [
+        {
+          "epoch": 1,
+          "trainLoss": 0.5043,
+          "valLoss": 0.2915,
+          "trainAcc": 0.8159,
+          "valAcc": 0.881,
+          "valMacroF1": 0.8781
+        },
+        {
+          "epoch": 2,
+          "trainLoss": 0.1623,
+          "valLoss": 0.1847,
+          "trainAcc": 0.9565,
+          "valAcc": 0.9286,
+          "valMacroF1": 0.928
+        },
+        {
+          "epoch": 3,
+          "trainLoss": 0.08,
+          "valLoss": 0.143,
+          "trainAcc": 0.9847,
+          "valAcc": 0.9524,
+          "valMacroF1": 0.9524
+        },
+        {
+          "epoch": 4,
+          "trainLoss": 0.0395,
+          "valLoss": 0.1088,
+          "trainAcc": 0.9949,
+          "valAcc": 0.9643,
+          "valMacroF1": 0.964
+        },
+        {
+          "epoch": 5,
+          "trainLoss": 0.0187,
+          "valLoss": 0.1123,
+          "trainAcc": 1.0,
+          "valAcc": 0.9405,
+          "valMacroF1": 0.9398
+        },
+        {
+          "epoch": 6,
+          "trainLoss": 0.0197,
+          "valLoss": 0.1,
+          "trainAcc": 0.9974,
+          "valAcc": 0.9405,
+          "valMacroF1": 0.9389
+        },
+        {
+          "epoch": 7,
+          "trainLoss": 0.0191,
+          "valLoss": 0.1079,
+          "trainAcc": 0.9962,
+          "valAcc": 0.9524,
+          "valMacroF1": 0.9524
+        },
+        {
+          "epoch": 8,
+          "trainLoss": 0.0188,
+          "valLoss": 0.1518,
+          "trainAcc": 0.9962,
+          "valAcc": 0.9286,
+          "valMacroF1": 0.9273
+        },
+        {
+          "epoch": 9,
+          "trainLoss": 0.015,
+          "valLoss": 0.1518,
+          "trainAcc": 0.9974,
+          "valAcc": 0.9286,
+          "valMacroF1": 0.9279
+        },
+        {
+          "epoch": 10,
+          "trainLoss": 0.023,
+          "valLoss": 0.1112,
+          "trainAcc": 0.9962,
+          "valAcc": 0.9524,
+          "valMacroF1": 0.9521
+        },
+        {
+          "epoch": 11,
+          "trainLoss": 0.0133,
+          "valLoss": 0.1277,
+          "trainAcc": 0.9987,
+          "valAcc": 0.9405,
+          "valMacroF1": 0.9398
+        },
+        {
+          "epoch": 12,
+          "trainLoss": 0.0111,
+          "valLoss": 0.1059,
+          "trainAcc": 0.9987,
+          "valAcc": 0.9643,
+          "valMacroF1": 0.964
+        },
+        {
+          "epoch": 13,
+          "trainLoss": 0.012,
+          "valLoss": 0.096,
+          "trainAcc": 0.9987,
+          "valAcc": 0.9762,
+          "valMacroF1": 0.9759
+        },
+        {
+          "epoch": 14,
+          "trainLoss": 0.0123,
+          "valLoss": 0.1813,
+          "trainAcc": 0.9987,
+          "valAcc": 0.9286,
+          "valMacroF1": 0.9276
+        },
+        {
+          "epoch": 15,
+          "trainLoss": 0.011,
+          "valLoss": 0.1383,
+          "trainAcc": 0.9987,
+          "valAcc": 0.9524,
+          "valMacroF1": 0.9517
+        },
+        {
+          "epoch": 16,
+          "trainLoss": 0.0095,
+          "valLoss": 0.1589,
+          "trainAcc": 0.9962,
+          "valAcc": 0.9405,
+          "valMacroF1": 0.9389
+        },
+        {
+          "epoch": 17,
+          "trainLoss": 0.0043,
+          "valLoss": 0.119,
+          "trainAcc": 1.0,
+          "valAcc": 0.9524,
+          "valMacroF1": 0.9517
+        },
+        {
+          "epoch": 18,
+          "trainLoss": 0.0068,
+          "valLoss": 0.1114,
+          "trainAcc": 1.0,
+          "valAcc": 0.9524,
+          "valMacroF1": 0.9517
+        },
+        {
+          "epoch": 19,
+          "trainLoss": 0.0041,
+          "valLoss": 0.1112,
+          "trainAcc": 1.0,
+          "valAcc": 0.9524,
+          "valMacroF1": 0.9517
+        },
+        {
+          "epoch": 20,
+          "trainLoss": 0.0099,
+          "valLoss": 0.1272,
+          "trainAcc": 0.9962,
+          "valAcc": 0.9524,
+          "valMacroF1": 0.9517
+        },
+        {
+          "epoch": 21,
+          "trainLoss": 0.0061,
+          "valLoss": 0.1533,
+          "trainAcc": 0.9987,
+          "valAcc": 0.9524,
+          "valMacroF1": 0.9517
+        }
+      ]
+    },
+    "pca4Logistic": {
+      "modelVersion": "classical-pca4-lr-v1",
+      "architecture": "Frozen ResNet18 -> PCA(4) + LogisticRegression",
+      "seed": 42,
+      "trainingSeconds": 0.1364,
+      "test": {
+        "accuracy": 0.6905,
+        "macroF1": 0.6897,
+        "perClass": {
+          "tomato_bacterial_spot": {
+            "precision": 0.7222,
+            "recall": 0.619,
+            "f1": 0.6667,
+            "support": 21
+          },
+          "tomato_early_blight": {
+            "precision": 0.52,
+            "recall": 0.619,
+            "f1": 0.5652,
+            "support": 21
+          },
+          "tomato_healthy": {
+            "precision": 0.9545,
+            "recall": 1.0,
+            "f1": 0.9767,
+            "support": 21
+          },
+          "tomato_late_blight": {
+            "precision": 0.5789,
+            "recall": 0.5238,
+            "f1": 0.55,
+            "support": 21
+          }
+        },
+        "confusionMatrix": [
+          [
+            13,
+            2,
+            0,
+            6
+          ],
+          [
+            5,
+            13,
+            1,
+            2
+          ],
+          [
+            0,
+            0,
+            21,
+            0
+          ],
+          [
+            0,
+            10,
+            0,
+            11
+          ]
+        ],
+        "testSamples": 84
+      }
+    },
+    "pca4Mlp": {
+      "modelVersion": "classical-pca4-mlp-v1",
+      "architecture": "Frozen ResNet18 -> PCA(4) + MLP(16, 8)",
+      "seed": 42,
+      "trainingSeconds": 0.7315,
+      "test": {
+        "accuracy": 0.7143,
+        "macroF1": 0.7102,
+        "perClass": {
+          "tomato_bacterial_spot": {
+            "precision": 0.6667,
+            "recall": 0.7619,
+            "f1": 0.7111,
+            "support": 21
+          },
+          "tomato_early_blight": {
+            "precision": 0.5882,
+            "recall": 0.4762,
+            "f1": 0.5263,
+            "support": 21
+          },
+          "tomato_healthy": {
+            "precision": 0.9524,
+            "recall": 0.9524,
+            "f1": 0.9524,
+            "support": 21
+          },
+          "tomato_late_blight": {
+            "precision": 0.6364,
+            "recall": 0.6667,
+            "f1": 0.6512,
+            "support": 21
+          }
+        },
+        "confusionMatrix": [
+          [
+            16,
+            1,
+            0,
+            4
+          ],
+          [
+            6,
+            10,
+            1,
+            4
+          ],
+          [
+            1,
+            0,
+            20,
+            0
+          ],
+          [
+            1,
+            6,
+            0,
+            14
+          ]
+        ],
+        "testSamples": 84
+      }
+    }
+  },
+  "quantum": {
+    "selectedModel": {
+      "seed": 42,
+      "trainingSeconds": 11.788,
+      "validationAccuracy": 0.8095,
+      "validationMacroF1": 0.8085,
+      "test": {
+        "accuracy": 0.7024,
+        "macroF1": 0.706,
+        "perClass": {
+          "tomato_bacterial_spot": {
+            "precision": 0.7,
+            "recall": 0.6667,
+            "f1": 0.6829,
+            "support": 21
+          },
+          "tomato_early_blight": {
+            "precision": 0.4828,
+            "recall": 0.6667,
+            "f1": 0.56,
+            "support": 21
+          },
+          "tomato_healthy": {
+            "precision": 0.9524,
+            "recall": 0.9524,
+            "f1": 0.9524,
+            "support": 21
+          },
+          "tomato_late_blight": {
+            "precision": 0.7857,
+            "recall": 0.5238,
+            "f1": 0.6286,
+            "support": 21
+          }
+        },
+        "confusionMatrix": [
+          [
+            14,
+            4,
+            0,
+            3
+          ],
+          [
+            6,
+            14,
+            1,
+            0
+          ],
+          [
+            0,
+            1,
+            20,
+            0
+          ],
+          [
+            0,
+            10,
+            0,
+            11
+          ]
+        ],
+        "testSamples": 84
+      },
+      "curves": [
+        {
+          "epoch": 1,
+          "trainLoss": 1.2946,
+          "valLoss": 1.0563,
+          "trainAcc": 0.4604,
+          "valAcc": 0.631,
+          "valMacroF1": 0.5788
+        },
+        {
+          "epoch": 2,
+          "trainLoss": 0.9315,
+          "valLoss": 0.773,
+          "trainAcc": 0.7059,
+          "valAcc": 0.7262,
+          "valMacroF1": 0.7113
+        },
+        {
+          "epoch": 3,
+          "trainLoss": 0.6965,
+          "valLoss": 0.6584,
+          "trainAcc": 0.7596,
+          "valAcc": 0.7619,
+          "valMacroF1": 0.7565
+        },
+        {
+          "epoch": 4,
+          "trainLoss": 0.5822,
+          "valLoss": 0.618,
+          "trainAcc": 0.757,
+          "valAcc": 0.7738,
+          "valMacroF1": 0.7716
+        },
+        {
+          "epoch": 5,
+          "trainLoss": 0.5331,
+          "valLoss": 0.6058,
+          "trainAcc": 0.7801,
+          "valAcc": 0.7381,
+          "valMacroF1": 0.7319
+        },
+        {
+          "epoch": 6,
+          "trainLoss": 0.5059,
+          "valLoss": 0.5981,
+          "trainAcc": 0.7801,
+          "valAcc": 0.75,
+          "valMacroF1": 0.7427
+        },
+        {
+          "epoch": 7,
+          "trainLoss": 0.4858,
+          "valLoss": 0.6145,
+          "trainAcc": 0.7877,
+          "valAcc": 0.7738,
+          "valMacroF1": 0.7723
+        },
+        {
+          "epoch": 8,
+          "trainLoss": 0.4825,
+          "valLoss": 0.6217,
+          "trainAcc": 0.7877,
+          "valAcc": 0.7619,
+          "valMacroF1": 0.757
+        },
+        {
+          "epoch": 9,
+          "trainLoss": 0.4731,
+          "valLoss": 0.6009,
+          "trainAcc": 0.7928,
+          "valAcc": 0.7738,
+          "valMacroF1": 0.7698
+        },
+        {
+          "epoch": 10,
+          "trainLoss": 0.4591,
+          "valLoss": 0.6042,
+          "trainAcc": 0.7954,
+          "valAcc": 0.7738,
+          "valMacroF1": 0.7698
+        },
+        {
+          "epoch": 11,
+          "trainLoss": 0.4542,
+          "valLoss": 0.6186,
+          "trainAcc": 0.7852,
+          "valAcc": 0.7619,
+          "valMacroF1": 0.7566
+        },
+        {
+          "epoch": 12,
+          "trainLoss": 0.4671,
+          "valLoss": 0.6359,
+          "trainAcc": 0.7852,
+          "valAcc": 0.7619,
+          "valMacroF1": 0.7566
+        },
+        {
+          "epoch": 13,
+          "trainLoss": 0.4503,
+          "valLoss": 0.6218,
+          "trainAcc": 0.7801,
+          "valAcc": 0.7619,
+          "valMacroF1": 0.7599
+        },
+        {
+          "epoch": 14,
+          "trainLoss": 0.4499,
+          "valLoss": 0.6112,
+          "trainAcc": 0.7852,
+          "valAcc": 0.7738,
+          "valMacroF1": 0.7703
+        },
+        {
+          "epoch": 15,
+          "trainLoss": 0.4549,
+          "valLoss": 0.6685,
+          "trainAcc": 0.8005,
+          "valAcc": 0.7619,
+          "valMacroF1": 0.7559
+        },
+        {
+          "epoch": 16,
+          "trainLoss": 0.4551,
+          "valLoss": 0.6337,
+          "trainAcc": 0.7954,
+          "valAcc": 0.7619,
+          "valMacroF1": 0.7566
+        },
+        {
+          "epoch": 17,
+          "trainLoss": 0.4406,
+          "valLoss": 0.6176,
+          "trainAcc": 0.7954,
+          "valAcc": 0.7738,
+          "valMacroF1": 0.7698
+        },
+        {
+          "epoch": 18,
+          "trainLoss": 0.4473,
+          "valLoss": 0.6509,
+          "trainAcc": 0.7877,
+          "valAcc": 0.75,
+          "valMacroF1": 0.7396
+        },
+        {
+          "epoch": 19,
+          "trainLoss": 0.438,
+          "valLoss": 0.6062,
+          "trainAcc": 0.8082,
+          "valAcc": 0.7738,
+          "valMacroF1": 0.7703
+        },
+        {
+          "epoch": 20,
+          "trainLoss": 0.4422,
+          "valLoss": 0.6213,
+          "trainAcc": 0.7749,
+          "valAcc": 0.7738,
+          "valMacroF1": 0.773
+        },
+        {
+          "epoch": 21,
+          "trainLoss": 0.4417,
+          "valLoss": 0.6095,
+          "trainAcc": 0.7852,
+          "valAcc": 0.7857,
+          "valMacroF1": 0.7831
+        },
+        {
+          "epoch": 22,
+          "trainLoss": 0.4407,
+          "valLoss": 0.5988,
+          "trainAcc": 0.8005,
+          "valAcc": 0.8095,
+          "valMacroF1": 0.8078
+        },
+        {
+          "epoch": 23,
+          "trainLoss": 0.4453,
+          "valLoss": 0.6613,
+          "trainAcc": 0.798,
+          "valAcc": 0.75,
+          "valMacroF1": 0.7436
+        },
+        {
+          "epoch": 24,
+          "trainLoss": 0.4358,
+          "valLoss": 0.5879,
+          "trainAcc": 0.7877,
+          "valAcc": 0.8095,
+          "valMacroF1": 0.8085
+        },
+        {
+          "epoch": 25,
+          "trainLoss": 0.4268,
+          "valLoss": 0.6012,
+          "trainAcc": 0.7954,
+          "valAcc": 0.7857,
+          "valMacroF1": 0.7831
+        },
+        {
+          "epoch": 26,
+          "trainLoss": 0.4332,
+          "valLoss": 0.6066,
+          "trainAcc": 0.7877,
+          "valAcc": 0.7857,
+          "valMacroF1": 0.7832
+        },
+        {
+          "epoch": 27,
+          "trainLoss": 0.4259,
+          "valLoss": 0.6065,
+          "trainAcc": 0.798,
+          "valAcc": 0.7976,
+          "valMacroF1": 0.7949
+        },
+        {
+          "epoch": 28,
+          "trainLoss": 0.4222,
+          "valLoss": 0.6183,
+          "trainAcc": 0.8031,
+          "valAcc": 0.7857,
+          "valMacroF1": 0.7826
+        },
+        {
+          "epoch": 29,
+          "trainLoss": 0.4188,
+          "valLoss": 0.6175,
+          "trainAcc": 0.8133,
+          "valAcc": 0.7619,
+          "valMacroF1": 0.7581
+        },
+        {
+          "epoch": 30,
+          "trainLoss": 0.4282,
+          "valLoss": 0.6181,
+          "trainAcc": 0.7903,
+          "valAcc": 0.7619,
+          "valMacroF1": 0.7604
+        },
+        {
+          "epoch": 31,
+          "trainLoss": 0.4301,
+          "valLoss": 0.635,
+          "trainAcc": 0.7801,
+          "valAcc": 0.7619,
+          "valMacroF1": 0.7566
+        },
+        {
+          "epoch": 32,
+          "trainLoss": 0.4248,
+          "valLoss": 0.6158,
+          "trainAcc": 0.8056,
+          "valAcc": 0.7381,
+          "valMacroF1": 0.7335
+        },
+        {
+          "epoch": 33,
+          "trainLoss": 0.4172,
+          "valLoss": 0.6223,
+          "trainAcc": 0.8056,
+          "valAcc": 0.7738,
+          "valMacroF1": 0.7681
+        },
+        {
+          "epoch": 34,
+          "trainLoss": 0.4152,
+          "valLoss": 0.605,
+          "trainAcc": 0.7928,
+          "valAcc": 0.7619,
+          "valMacroF1": 0.7581
+        },
+        {
+          "epoch": 35,
+          "trainLoss": 0.425,
+          "valLoss": 0.6282,
+          "trainAcc": 0.798,
+          "valAcc": 0.7738,
+          "valMacroF1": 0.7678
+        },
+        {
+          "epoch": 36,
+          "trainLoss": 0.4193,
+          "valLoss": 0.6066,
+          "trainAcc": 0.7903,
+          "valAcc": 0.8095,
+          "valMacroF1": 0.8075
+        },
+        {
+          "epoch": 37,
+          "trainLoss": 0.4196,
+          "valLoss": 0.6406,
+          "trainAcc": 0.798,
+          "valAcc": 0.75,
+          "valMacroF1": 0.7468
+        },
+        {
+          "epoch": 38,
+          "trainLoss": 0.414,
+          "valLoss": 0.6173,
+          "trainAcc": 0.7954,
+          "valAcc": 0.7738,
+          "valMacroF1": 0.7681
+        },
+        {
+          "epoch": 39,
+          "trainLoss": 0.416,
+          "valLoss": 0.63,
+          "trainAcc": 0.8031,
+          "valAcc": 0.7619,
+          "valMacroF1": 0.7566
+        },
+        {
+          "epoch": 40,
+          "trainLoss": 0.4244,
+          "valLoss": 0.6132,
+          "trainAcc": 0.8159,
+          "valAcc": 0.7857,
+          "valMacroF1": 0.7818
+        }
+      ],
+      "modelVersion": "quantum-vqc-4q-pennylane-v1",
+      "circuitLatency": {
+        "meanMs": 10.38,
+        "p95Ms": 11.74,
+        "samplesTimed": 25,
+        "note": "Quantum circuit + readout only; full image inference adds ResNet18 feature extraction latency."
+      },
+      "scoreCalibration": "uncalibrated_softmax_probabilities"
+    },
+    "circuitSpecs": {
+      "backend": "pennylane.default.qubit (classical statevector simulator)",
+      "pennylaneVersion": "0.42.3",
+      "nQubits": 4,
+      "nLayers": 3,
+      "encoding": "AngleEmbedding(rotation=Y) on train-fitted PCA(4) scaled to [0, pi]",
+      "ansatz": "Per-layer RY + RZ on each qubit followed by cyclic CNOT ring",
+      "measurement": "4x PauliZ expectation values -> linear readout",
+      "circuitDepth": 19,
+      "numGates": 37,
+      "trainableQuantumParams": 24,
+      "trainableReadoutParams": 20
+    },
+    "seedRuns": [
+      {
+        "seed": 42,
+        "trainingSeconds": 11.788,
+        "validationAccuracy": 0.8095,
+        "validationMacroF1": 0.8085,
+        "test": {
+          "accuracy": 0.7024,
+          "macroF1": 0.706,
+          "perClass": {
+            "tomato_bacterial_spot": {
+              "precision": 0.7,
+              "recall": 0.6667,
+              "f1": 0.6829,
+              "support": 21
+            },
+            "tomato_early_blight": {
+              "precision": 0.4828,
+              "recall": 0.6667,
+              "f1": 0.56,
+              "support": 21
+            },
+            "tomato_healthy": {
+              "precision": 0.9524,
+              "recall": 0.9524,
+              "f1": 0.9524,
+              "support": 21
+            },
+            "tomato_late_blight": {
+              "precision": 0.7857,
+              "recall": 0.5238,
+              "f1": 0.6286,
+              "support": 21
+            }
+          },
+          "confusionMatrix": [
+            [
+              14,
+              4,
+              0,
+              3
+            ],
+            [
+              6,
+              14,
+              1,
+              0
+            ],
+            [
+              0,
+              1,
+              20,
+              0
+            ],
+            [
+              0,
+              10,
+              0,
+              11
+            ]
+          ],
+          "testSamples": 84
+        }
+      },
+      {
+        "seed": 101,
+        "trainingSeconds": 11.587,
+        "validationAccuracy": 0.7976,
+        "validationMacroF1": 0.7964,
+        "test": {
+          "accuracy": 0.7024,
+          "macroF1": 0.6959,
+          "perClass": {
+            "tomato_bacterial_spot": {
+              "precision": 0.6818,
+              "recall": 0.7143,
+              "f1": 0.6977,
+              "support": 21
+            },
+            "tomato_early_blight": {
+              "precision": 0.5455,
+              "recall": 0.5714,
+              "f1": 0.5581,
+              "support": 21
+            },
+            "tomato_healthy": {
+              "precision": 0.875,
+              "recall": 1.0,
+              "f1": 0.9333,
+              "support": 21
+            },
+            "tomato_late_blight": {
+              "precision": 0.6875,
+              "recall": 0.5238,
+              "f1": 0.5946,
+              "support": 21
+            }
+          },
+          "confusionMatrix": [
+            [
+              15,
+              1,
+              0,
+              5
+            ],
+            [
+              7,
+              12,
+              2,
+              0
+            ],
+            [
+              0,
+              0,
+              21,
+              0
+            ],
+            [
+              0,
+              9,
+              1,
+              11
+            ]
+          ],
+          "testSamples": 84
+        }
+      },
+      {
+        "seed": 2026,
+        "trainingSeconds": 11.537,
+        "validationAccuracy": 0.8095,
+        "validationMacroF1": 0.8045,
+        "test": {
+          "accuracy": 0.7024,
+          "macroF1": 0.7038,
+          "perClass": {
+            "tomato_bacterial_spot": {
+              "precision": 0.7143,
+              "recall": 0.7143,
+              "f1": 0.7143,
+              "support": 21
+            },
+            "tomato_early_blight": {
+              "precision": 0.5,
+              "recall": 0.5714,
+              "f1": 0.5333,
+              "support": 21
+            },
+            "tomato_healthy": {
+              "precision": 0.9524,
+              "recall": 0.9524,
+              "f1": 0.9524,
+              "support": 21
+            },
+            "tomato_late_blight": {
+              "precision": 0.6667,
+              "recall": 0.5714,
+              "f1": 0.6154,
+              "support": 21
+            }
+          },
+          "confusionMatrix": [
+            [
+              15,
+              2,
+              0,
+              4
+            ],
+            [
+              6,
+              12,
+              1,
+              2
+            ],
+            [
+              0,
+              1,
+              20,
+              0
+            ],
+            [
+              0,
+              9,
+              0,
+              12
+            ]
+          ],
+          "testSamples": 84
+        }
+      }
+    ]
+  }
+}
