@@ -21,16 +21,16 @@ export const PredictPage: React.FC = () => {
             </span>
             <div>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                Live AgroSense AI Prediction Suite
+                Kanmani Quantum Disease &amp; Agronomic Lab
               </h1>
               <p className="text-xs sm:text-sm opacity-70">
-                Interactive ML inference across Crop Suitability, Leaf Disease Vision, Soil NPK & Yield Forecasting
+                Primary 4-Qubit PennyLane Quantum VQC Leaf Pathology + Crop, Soil &amp; Yield Suite
               </p>
             </div>
           </div>
         </div>
 
-        <PredictionSuite initialTab="crop" />
+        <PredictionSuite initialTab="disease" />
       </div>
     </div>
   );

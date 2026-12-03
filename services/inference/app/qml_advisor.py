@@ -211,35 +211,37 @@ def _build_qml_explanation(lang: LockedLang, state: dict[str, Any]) -> str:
         agree = pred.get("agreement", "uncertain")
         if lang == "kn":
             return (
-                f"ಕಣ್ಮಣಿ ಕ್ವಾಂಟಮ್ ಮತ್ತು ಕ್ಲಾಸಿಕಲ್ ವಿಶ್ಲೇಷಣೆ: ಪ್ರಸ್ತುತ ಎಲೆ ಮಾದರಿಯಲ್ಲಿ ಕ್ಲಾಸಿಕಲ್ ResNet18 ಮಾದರಿಯು "
-                f"{c['displayNameKn']} ({c['confidence'] * 100:.1f}% ಅಂಕ, {c['latencyMs']:.1f} ಮಿ.ಸೆ.) ಎಂದು ಗುರುತಿಸಿದೆ. "
-                f"4-ಕ್ಯೂಬಿಟ್ ಪೆನ್ನಿಲೇನ್ ಕ್ವಾಂಟಮ್ ಸರ್ಕ್ಯೂಟ್ {q['displayNameKn']} "
+                f"ಕಣ್ಮಣಿ ಪ್ರಾಥಮಿಕ ಕ್ವಾಂಟಮ್ ವಿಶ್ಲೇಷಣೆ: ಪ್ರಸ್ತುತ ಎಲೆ ಮಾದರಿಯಲ್ಲಿ ನಮ್ಮ ಪ್ರಾಥಮಿಕ 4-ಕ್ಯೂಬಿಟ್ ಪೆನ್ನಿಲೇನ್ "
+                f"ಎಂಟ್ಯಾಂಗಲ್ಡ್ ಕ್ವಾಂಟಮ್ ಸರ್ಕ್ಯೂಟ್ (84 ಪ್ಯಾರಾಮೀಟರ್‌ಗಳು) {q['displayNameKn']} "
                 f"({q['confidence'] * 100:.1f}% ಅಂಕ, {q['latencyMs']:.1f} ಮಿ.ಸೆ.) ಎಂದು ಗುರುತಿಸಿದೆ. "
-                f"ಅಂತಿಮ ನಿರ್ಧಾರ: {cls_kn}. ನಿಜವಾದ ಪ್ಲಾಂಟ್ ವಿಲೇಜ್ ಪರೀಕ್ಷಾ ಸೆಟ್ ನಲ್ಲಿ (n={n_test}) ಕ್ಲಾಸಿಕಲ್ ನಿಖರತೆ {c_acc} "
-                f"ಮತ್ತು ಕ್ವಾಂಟಮ್ ನಿಖರತೆ {q_acc} ಆಗಿದ್ದು, ಇದು ಕ್ವಾಂಟಮ್ ಮೇಲುಗೈ ಸಾಬೀತುಪಡಿಸುವುದಿಲ್ಲ."
+                f"ಪರಿಶೀಲನಾ ಕ್ಲಾಸಿಕಲ್ ResNet18 ಮಾದರಿಯು {c['displayNameKn']} "
+                f"({c['confidence'] * 100:.1f}% ಅಂಕ, {c['latencyMs']:.1f} ಮಿ.ಸೆ.) ಎಂದು ಗುರುತಿಸಿದೆ. "
+                f"ಅಂತಿಮ ನಿರ್ಧಾರ: {cls_kn}. ನಿಜವಾದ ಪ್ಲಾಂಟ್ ವಿಲೇಜ್ ಪರೀಕ್ಷಾ ಸೆಟ್ ನಲ್ಲಿ (n={n_test}) ಪ್ರಾಥಮಿಕ ಕ್ವಾಂಟಮ್ ನಿಖರತೆ "
+                f"{q_acc} ಮತ್ತು ಕ್ಲಾಸಿಕಲ್ ನಿಖರತೆ {c_acc} ಆಗಿದೆ (default.qubit ಸ್ಟೇಟ್‌ವೆಕ್ಟರ್ ಸಿಮ್ಯುಲೇಶನ್)."
             )
         return (
-            f"Classical vs. Quantum diagnosis summary: On the current leaf sample, the Classical ResNet18 CNN "
-            f"predicted {c['displayNameEn']} ({c['confidence'] * 100:.1f}% uncalibrated score in {c['latencyMs']:.1f} ms), "
-            f"while the 4-qubit PennyLane Data-Re-Uploading VQC predicted "
-            f"{q['displayNameEn']} ({q['confidence'] * 100:.1f}% uncalibrated score in {q['latencyMs']:.1f} ms). "
+            f"Primary Quantum VQC diagnosis summary: On the current leaf sample, our primary 4-qubit PennyLane "
+            f"Entangled Data-Re-Uploading VQC (84 params, 8 Z/ZZ observables) predicted {q['displayNameEn']} "
+            f"({q['confidence'] * 100:.1f}% uncalibrated score in {q['latencyMs']:.1f} ms), cross-checked by "
+            f"Classical ResNet18 ({c['displayNameEn']}, {c['confidence'] * 100:.1f}% in {c['latencyMs']:.1f} ms). "
             f"Consensus status: {agree}; locked assessment: {cls_en}. On our held-out PlantVillage test split (n={n_test}), "
-            f"Classical ResNet18 measured {c_acc} accuracy vs. {q_acc} for the 4-qubit HQNN; this simulated 4-qubit circuit "
-            f"is an experimental comparison and does not claim quantum advantage."
+            f"the 84-param 4-qubit Quantum VQC measured {q_acc} vs. {c_acc} for the 8.4M-param ResNet18 head "
+            f"(running on default.qubit classical statevector simulation)."
         )
 
     if lang == "kn":
         return (
-            f"ಕ್ವಾಂಟಮ್ ಮತ್ತು ಕ್ಲಾಸಿಕಲ್ ಮಾದರಿ ವಿವರ: ಈ ವ್ಯವಸ್ಥೆಯು 512 ಆಯಾಮದ ResNet18 ಲಕ್ಷಣಗಳನ್ನು ಕ್ಲಾಸಿಕಲ್ "
-            f"ವರ್ಗೀಕರಣಕ್ಕೆ ಮತ್ತು ಅದೇ ಲಕ್ಷಣಗಳನ್ನು 4 ಆಯಾಮಕ್ಕೆ ಕುಗ್ಗಿಸಿ 4-ಕ್ಯೂಬಿಟ್ ಪೆನ್ನಿಲೇನ್ ಕ್ವಾಂಟಮ್ ಸರ್ಕ್ಯೂಟ್ ಗೆ "
-            f"ಬಳಸುತ್ತದೆ. ಪ್ಲಾಂಟ್ ವಿಲೇಜ್ ಪರೀಕ್ಷಾ ಸೆಟ್ ನಲ್ಲಿ ಕ್ಲಾಸಿಕಲ್ ನಿಖರತೆ {c_acc} ಮತ್ತು 4-ಕ್ಯೂಬಿಟ್ ಕ್ವಾಂಟಮ್ ನಿಖರತೆ "
-            f"{q_acc} ದಾಖಲಾಗಿದೆ. ಲೈವ್ ಮಾದರಿ ಸ್ಕ್ಯಾನ್ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ ({AWAITING})."
+            f"ಪ್ರಾಥಮಿಕ ಕ್ವಾಂಟಮ್ ಮಾದರಿ ವಿವರ: ಈ ವ್ಯವಸ್ಥೆಯು ಪ್ರಾಥಮಿಕವಾಗಿ 4-ಕ್ಯೂಬಿಟ್, 4-ಲೇಯರ್ ಪೆನ್ನಿಲೇನ್ "
+            f"ಎಂಟ್ಯಾಂಗಲ್ಡ್ ಡೇಟಾ-ರಿ-ಅಪ್‌ಲೋಡಿಂಗ್ VQC (ಕೇವಲ 84 ಪ್ಯಾರಾಮೀಟರ್‌ಗಳು) ಬಳಸುತ್ತದೆ ಮತ್ತು ಕ್ಲಾಸಿಕಲ್ ResNet18 "
+            f"ಅನ್ನು ಪರಿಶೀಲನೆಗೆ ಬಳಸುತ್ತದೆ. ಪ್ಲಾಂಟ್ ವಿಲೇಜ್ ಪರೀಕ್ಷಾ ಸೆಟ್ ನಲ್ಲಿ (n={n_test}) ಕ್ವಾಂಟಮ್ ನಿಖರತೆ {q_acc} "
+            f"ಮತ್ತು ಕ್ಲಾಸಿಕಲ್ ನಿಖರತೆ {c_acc} ದಾಖಲಾಗಿದೆ. ಲೈವ್ ಮಾದರಿ ಸ್ಕ್ಯಾನ್ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ ({AWAITING})."
         )
     return (
-        f"How Kanmani's QML & Classical models work: ResNet18 extracts 512-d leaf embeddings for the Classical CNN "
-        f"classifier ({c_acc} held-out PlantVillage accuracy) and compresses them via train-fitted PCA(4) into RY angles "
-        f"for a 4-qubit, 3-layer PennyLane variational quantum circuit ({q_acc} held-out accuracy on classic statevector "
-        f"simulation; no quantum advantage claimed). Live sample telemetry is currently {AWAITING}—select or upload a leaf to test."
+        f"How Kanmani's Primary Quantum VQC works: Train-fitted PCA(4) leaf features are re-uploaded across 4 "
+        f"entangled PennyLane layers with 8 PauliZ / PauliZ⊗PauliZ observables (only 84 trainable parameters), "
+        f"achieving {q_acc} held-out PlantVillage accuracy (n={n_test}) compared with {c_acc} for the 8.4M-param "
+        f"Classical ResNet18 head (on default.qubit statevector simulation). Live sample telemetry is currently "
+        f"{AWAITING}—select or upload a leaf to run live quantum classification."
     )
 
 

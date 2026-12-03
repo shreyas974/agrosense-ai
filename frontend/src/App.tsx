@@ -5,11 +5,9 @@ import { KanmaniVoiceAssistant } from './components/KanmaniVoiceAssistant';
 import { PredictionDrawer } from './components/PredictionDrawer';
 import { AgroProvider } from './context/AgroContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { DashboardPage } from './pages/DashboardPage';
 import { KanmaniRoverPage } from './pages/KanmaniRoverPage';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
-import { OperationsPage } from './pages/OperationsPage';
 import { PredictPage } from './pages/PredictPage';
 import { QuantumDefensePage } from './pages/QuantumDefensePage';
 
@@ -48,22 +46,6 @@ export const App: React.FC = () => {
               }
             />
             <Route
-              path="/dashboard"
-              element={
-                <RequireAuth>
-                  <DashboardPage />
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/operations"
-              element={
-                <RequireAuth>
-                  <OperationsPage />
-                </RequireAuth>
-              }
-            />
-            <Route
               path="/predict"
               element={
                 <RequireAuth>
@@ -79,7 +61,7 @@ export const App: React.FC = () => {
                 </RequireAuth>
               }
             />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to="/kanmani-rover" replace />} />
           </Routes>
           <PredictionDrawer />
           <KanmaniVoiceAssistant />

@@ -144,17 +144,17 @@ export const LoginPage: React.FC = () => {
             </p>
 
             <div className="mt-8 grid grid-cols-2 gap-3 font-mono text-xs">
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
-                <div className="text-[10px] uppercase tracking-wider text-slate-400">Classical CNN</div>
-                <div className="mt-1 text-lg font-bold text-lime-300">{liveStats?.cAcc ?? '—'}</div>
-                <div className="text-[11px] text-slate-400">
-                  PlantVillage n={liveStats?.nTest ?? '…'} test
+              <div className="rounded-2xl border border-cyan-400/35 bg-cyan-950/25 p-3.5">
+                <div className="text-[10px] uppercase tracking-wider text-cyan-300">Primary: 4q Quantum VQC</div>
+                <div className="mt-1 text-lg font-bold text-cyan-300">{liveStats?.qAcc ?? '—'}</div>
+                <div className="text-[11px] text-slate-300">
+                  84 params · n={liveStats?.nTest ?? '…'} test
                 </div>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
-                <div className="text-[10px] uppercase tracking-wider text-slate-400">Quantum 4q HQNN</div>
-                <div className="mt-1 text-lg font-bold text-cyan-300">{liveStats?.qAcc ?? '—'}</div>
-                <div className="text-[11px] text-slate-400">PennyLane 3-layer PQC</div>
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">Classical CNN Ref</div>
+                <div className="mt-1 text-lg font-bold text-lime-300">{liveStats?.cAcc ?? '—'}</div>
+                <div className="text-[11px] text-slate-400">8.4M params ResNet18</div>
               </div>
             </div>
           </div>
@@ -222,7 +222,7 @@ export const LoginPage: React.FC = () => {
                     onChange={(e) => setRole(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-white/15 bg-[#0E1914] px-3.5 py-2.5 text-sm text-white outline-none focus:border-lime-400"
                   >
-                    <option value="Field Commander">Field Commander</option>
+                    <option value="Rover Operator">Rover Operator</option>
                     <option value="Agronomist">Agronomist</option>
                     <option value="Robotics Researcher">Robotics Researcher</option>
                   </select>

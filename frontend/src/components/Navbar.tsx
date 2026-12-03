@@ -4,14 +4,12 @@ import {
   ArrowUpRight,
   Atom,
   Cpu,
-  LayoutDashboard,
   LogIn,
   LogOut,
   Moon,
   Radio,
   Sprout,
   Sun,
-  Tractor,
 } from 'lucide-react';
 import { useAgro } from '../context/AgroContext';
 import { useAuth } from '../context/AuthContext';
@@ -41,16 +39,16 @@ export const AppNavbar: React.FC = () => {
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-white/85">
             <a href="#solutions" className="hover:text-lime-300 transition-colors">
-              Solutions
-            </a>
-            <a href="#field-intelligence" className="hover:text-lime-300 transition-colors">
-              Field Intelligence
+              Architecture
             </a>
             <a href="#ai-models" className="hover:text-lime-300 transition-colors">
-              AI &amp; QML Models
+              Quantum VQC
             </a>
             <Link to="/kanmani-rover" className="hover:text-lime-300 transition-colors">
-              Live Rover Hub
+              3D Gazebo Rover
+            </Link>
+            <Link to="/predict" className="hover:text-lime-300 transition-colors">
+              Disease Lab
             </Link>
           </nav>
 
@@ -72,10 +70,8 @@ export const AppNavbar: React.FC = () => {
 
   const isLight = theme === 'light';
   const navItems = [
-    { path: '/kanmani-rover', label: 'Kanmani Rover & QML', icon: Radio },
-    { path: '/dashboard', label: 'Field Command', icon: LayoutDashboard },
-    { path: '/operations', label: 'Greenhouse Ops', icon: Tractor },
-    { path: '/predict', label: 'AI Prediction', icon: Cpu },
+    { path: '/kanmani-rover', label: 'Gazebo 3D & Quantum Rover', icon: Radio },
+    { path: '/predict', label: 'Quantum Disease Lab', icon: Cpu },
     { path: '/quantum-defense', label: 'Quantum Defense', icon: Atom },
   ];
 
@@ -151,15 +147,15 @@ export const AppNavbar: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => openDrawer('crop')}
+            onClick={() => openDrawer('disease')}
             className={`hidden md:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
               isLight
                 ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                 : 'bg-lime-400 text-[#0A100C] hover:bg-lime-300'
             }`}
           >
-            <Cpu className="h-3.5 w-3.5" />
-            Quick Predict
+            <Atom className="h-3.5 w-3.5" />
+            Quantum Leaf Scan
           </button>
 
           <button

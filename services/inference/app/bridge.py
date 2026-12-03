@@ -249,8 +249,9 @@ class KanmaniBridgeHub:
                     "replans": int(gz.get("replans", 0)),
                     "frontClearance": float(gz.get("frontClearance", 15.0)),
                     "arms": str(gz.get("arms", "Stowed")),
+                    "running": bool(gz.get("running", False)),
                     "joints": gz.get("joints") or {},
-                    "lidar": (gz.get("lidar") or [])[:180],
+                    "lidar": (gz.get("lidar") or [])[:240],
                     "plannedPath": gz.get("plannedPath") or [],
                     "cameraReady": bool(gz.get("cameraReady", False)),
                     "cameraFrames": int(gz.get("cameraFrames", 0)),
@@ -279,7 +280,7 @@ class KanmaniBridgeHub:
     async def _gazebo_poll_loop(self) -> None:
         while self.clients:
             await self.poll_gazebo_once()
-            await asyncio.sleep(1.0)
+            await asyncio.sleep(0.25)
 
     def apply_prediction(self, pred_dict: dict[str, Any]) -> None:
         self.state["prediction"] = pred_dict
@@ -388,8 +389,8 @@ class KanmaniBridgeHub:
 
         if msg_type == "gazebo_command":
             cmd = str(msg.get("command") or "")
-            if cmd not in ("inspect", "start", "stop"):
-                await ws.send_json({"type": "error", "detail": "Gazebo command must be 'inspect', 'start', or 'stop'."})
+            if cmd not in ("inspect", "start", "return-camp", "stop"):
+                await ws.send_json({"type": "error", "detail": "Gazebo command must be 'inspect', 'start', 'return-camp', or 'stop'."})
                 return
             try:
                 async with httpx.AsyncClient(timeout=2.5) as client:

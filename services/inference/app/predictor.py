@@ -74,6 +74,34 @@ def _build_vqc_qnode(n_qubits: int, n_layers: int, reuploading: bool = True):
     return circuit
 
 
+class _LoadedEntangledDataReuploadingVQC(nn.Module):
+    def __init__(self, num_classes: int, n_qubits: int = 4, n_layers: int = 4):
+        super().__init__()
+        dev = qml.device("default.qubit", wires=n_qubits)
+
+        @qml.qnode(dev, interface="torch", diff_method="backprop")
+        def circuit(inputs: torch.Tensor, scale_w: torch.Tensor, rot_w: torch.Tensor):
+            for layer in range(n_layers):
+                for q in range(n_qubits):
+                    qml.RY(scale_w[layer, q] * inputs[..., q] + rot_w[layer, q, 0], wires=q)
+                    qml.RZ(rot_w[layer, q, 1], wires=q)
+                for q in range(n_qubits):
+                    qml.CNOT(wires=[q, (q + 1) % n_qubits])
+            singles = [qml.expval(qml.PauliZ(q)) for q in range(n_qubits)]
+            pairs = [qml.expval(qml.PauliZ(q) @ qml.PauliZ((q + 1) % n_qubits)) for q in range(n_qubits)]
+            return singles + pairs
+
+        self.qnode = circuit
+        self.scale_w = nn.Parameter(torch.ones(n_layers, n_qubits))
+        self.rot_w = nn.Parameter(torch.zeros(n_layers, n_qubits, 2))
+        self.readout = nn.Linear(n_qubits * 2, num_classes)
+
+    def forward(self, x_angles: torch.Tensor) -> torch.Tensor:
+        q_out = self.qnode(x_angles, self.scale_w, self.rot_w)
+        q_tensor = torch.stack(q_out, dim=-1).to(dtype=torch.float32)
+        return self.readout(q_tensor)
+
+
 class _LoadedLegacyQuantumVQC(nn.Module):
     def __init__(self, num_classes: int, n_qubits: int = 4, n_layers: int = 3, reuploading: bool = False):
         super().__init__()
@@ -259,8 +287,16 @@ class PlantVillageInferenceEngine:
             self.backbone = backbone
             self.classical_version = str(bundle.get("modelVersion", "classical-resnet18-lr-v1"))
 
-        if q_ckpt.get("architectureType") == "data_reuploading_hqnn":
-            q_model: nn.Module = _LoadedDataReuploadingHQNN(
+        arch_type = q_ckpt.get("architectureType")
+        if arch_type == "entangled_reuploading_pca4":
+            q_model: nn.Module = _LoadedEntangledDataReuploadingVQC(
+                num_classes=len(classes),
+                n_qubits=int(q_ckpt["nQubits"]),
+                n_layers=int(q_ckpt["nLayers"]),
+            )
+            self.quantum_is_hqnn = False
+        elif arch_type == "data_reuploading_hqnn":
+            q_model = _LoadedDataReuploadingHQNN(
                 in_dim=int(q_ckpt.get("inDim", 512)),
                 num_classes=len(classes),
                 n_qubits=int(q_ckpt["nQubits"]),
@@ -272,7 +308,7 @@ class PlantVillageInferenceEngine:
                 num_classes=len(classes),
                 n_qubits=int(q_ckpt["nQubits"]),
                 n_layers=int(q_ckpt["nLayers"]),
-                reuploading=(q_ckpt.get("architectureType") == "pure_reuploading_pca4"),
+                reuploading=(arch_type == "pure_reuploading_pca4"),
             )
             self.quantum_is_hqnn = False
 
@@ -424,11 +460,11 @@ class PlantVillageInferenceEngine:
             latencyMs=round(c_ms, 2),
         )
         quantum_branch = ModelBranchPrediction(
-            modelVersion=self.quantum_version or "quantum-vqc-4q-reuploading-pca4-v2",
+            modelVersion=self.quantum_version or "quantum-vqc-4q-entangled-reuploading-v2.2",
             architecture=(
-                "Fine-Tuned ResNet18 -> Learned 4-d Encoder -> 4-Qubit PennyLane Data-Reuploading HQNN"
-                if self.quantum_is_hqnn
-                else "Fine-Tuned ResNet18 -> PCA(4) -> 4-Qubit PennyLane Data-Reuploading VQC"
+                "Primary 4-Qubit PennyLane Entangled Data-Reuploading VQC (84 params, 8 Z/ZZ observables)"
+                if not self.quantum_is_hqnn
+                else "Fine-Tuned ResNet18 -> Learned 4-d Encoder -> 4-Qubit PennyLane Data-Reuploading HQNN"
             ),
             predictedClass=q_cls,
             displayNameEn=q_en,
@@ -439,6 +475,7 @@ class PlantVillageInferenceEngine:
             latencyMs=round(q_ms, 2),
         )
 
+        # Primary decision engine: 4-Qubit PennyLane Entangled Quantum VQC (with Classical CNN safety cross-check).
         uncertainty_reason: str | None = None
         if not quality.passed:
             final_class = "uncertain"
@@ -446,33 +483,34 @@ class PlantVillageInferenceEngine:
             agreement: AgreementStatus = "uncertain"
             uncertainty_reason = quality.reason
         elif c_cls == q_cls:
-            if c_conf >= CONFIDENCE_THRESHOLD:
-                final_class = c_cls
-                final_conf = c_conf
+            primary_conf = max(q_conf, c_conf)
+            if primary_conf >= CONFIDENCE_THRESHOLD:
+                final_class = q_cls
+                final_conf = q_conf
                 agreement = "agree"
             else:
                 final_class = "uncertain"
-                final_conf = c_conf
+                final_conf = q_conf
                 agreement = "uncertain"
                 uncertainty_reason = (
-                    f"Both models agreed on {c_cls}, but uncalibrated score ({c_conf:.2f}) "
+                    f"Both models agreed on {q_cls}, but uncalibrated score ({q_conf:.2f}) "
                     f"is below threshold ({CONFIDENCE_THRESHOLD:.2f})."
                 )
         else:
             agreement = "discrepancy"
-            if c_conf >= STRONG_CLASSICAL_OVERRIDE:
-                final_class = c_cls
-                final_conf = c_conf
+            if q_conf >= STRONG_CLASSICAL_OVERRIDE:
+                final_class = q_cls
+                final_conf = q_conf
                 uncertainty_reason = (
-                    f"Discrepancy: Classical CNN predicted {c_cls} ({c_conf:.2f}) while "
-                    f"4-qubit Quantum VQC predicted {q_cls} ({q_conf:.2f}); operator review advised."
+                    f"Discrepancy: Primary 4-qubit Quantum VQC predicted {q_cls} ({q_conf:.2f}) while "
+                    f"reference Classical CNN predicted {c_cls} ({c_conf:.2f}); operator review advised."
                 )
             else:
                 final_class = "uncertain"
-                final_conf = c_conf
+                final_conf = q_conf
                 uncertainty_reason = (
-                    f"Discrepancy with moderate confidence: Classical={c_cls} ({c_conf:.2f}) vs "
-                    f"Quantum={q_cls} ({q_conf:.2f}); marked uncertain for operator review."
+                    f"Discrepancy with moderate confidence: Primary Quantum={q_cls} ({q_conf:.2f}) vs "
+                    f"Classical={c_cls} ({c_conf:.2f}); marked uncertain for operator review."
                 )
 
         final_en, final_kn = self._display_pair(final_class)

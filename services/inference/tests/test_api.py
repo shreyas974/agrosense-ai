@@ -309,27 +309,9 @@ def test_optional_bearer_token_protection(monkeypatch) -> None:
 def test_deterministic_farm_fixture_endpoints_eliminate_frontend_404s() -> None:
     client = TestClient(create_app(StubEngine()))
 
-    r_fields = client.get("/api/fields")
-    assert r_fields.status_code == 200
-    f_body = r_fields.json()
-    assert f_body["fixtureMode"] is True
-    assert len(f_body["fields"]) == 6
-
-    r_ops = client.get("/api/operations/overview")
-    assert r_ops.status_code == 200
-    assert r_ops.json()["fixtureMode"] is True
-
-    r_water = client.post("/api/fields/field-2/water")
-    assert r_water.status_code == 200
-    assert r_water.json()["field"]["irrigationActive"] is True
-
-    r_snooze = client.post("/api/fields/field-2/alerts/snooze", json={"minutes": 60})
-    assert r_snooze.status_code == 200
-    assert r_snooze.json()["field"]["alert"]["snoozedUntil"] is not None
-
-    r_task = client.patch("/api/operations/tasks/task-1/toggle")
-    assert r_task.status_code == 200
-    assert r_task.json()["task"]["completed"] is True
+    # Field Command and Greenhouse endpoints were intentionally removed.
+    assert client.get("/api/fields").status_code == 404
+    assert client.get("/api/operations/overview").status_code == 404
 
     r_crop = client.post(
         "/api/predict/crop",

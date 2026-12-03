@@ -54,7 +54,7 @@ def capture_and_detect(plant,index,catalog):
  result={'plantId':plant,'pose':pose,'cameraCapture':'/capture/'+plant+'.jpg','cameraPrediction':rendered,'cameraValidity':'unvalidated rendered domain; no treatment authorization','pairedDatasetPrediction':paired,'sampleId':sid,'pairing':'Separate held-out real leaf image, not the Gazebo camera frame'}
  with lock:state['inspectionResults'].append(result)
  (CAPTURES/(plant+'.json')).write_text(json.dumps(result,indent=2,ensure_ascii=False))
- event(plant+' dataset comparison: classical '+paired['classical']['predictedClass']+' / quantum '+paired['quantum']['predictedClass'])
+ event(plant+' Quantum VQC primary: '+paired['quantum']['predictedClass']+' ('+str(round(paired['quantum']['confidence']*100,1))+'%) | Classical ref: '+paired['classical']['predictedClass'])
 
 def inspect_field():
  try:
@@ -192,12 +192,12 @@ def mission():
   update_kanmani('STAGE_3_RETURN_TO_CAMP','RETURN_TO_CAMP','[AWAITING_TELEMETRY]')
   event('RETURNING SAMPLE TO CAMP');drive([(-9,0)]);turn_to(0)
   update_kanmani('STAGE_2_DISEASE_DETECTION','AWAIT_INFERENCE','[AWAITING_TELEMETRY]')
-  event('ANALYZING — classical vs quantum');hold(3)
-  result={k:predict(features,k) for k in ['classical','quantum']}
+  event('ANALYZING — Primary 4-qubit Quantum VQC vs Classical ref');hold(3)
+  result={k:predict(features,k) for k in ['quantum','classical']}
   with lock:state['result']=result
-  if result['classical']<.65:
+  if result['quantum']<.65:
    update_kanmani('STAGE_3_RETURN_TO_CAMP','WITHHOLD_TREATMENT_OPERATOR_REVIEW','synthetic_healthy_or_uncertain')
-   event('TREATMENT WITHHELD — healthy or uncertain prediction');return
+   event('TREATMENT WITHHELD — healthy or uncertain quantum prediction');return
   update_kanmani('STAGE_4_MEDICINE_PREPARATION','MIX_SIMULATED_FORMULA','synthetic_disease_like')
   event('DUAL ARMS — reaching inert formula workstation');state['arms']='Reach workstation';arm_pose(0,-.15,.35,0);hold(4)
   event('DUAL ARMS — metering and stirring virtual SIM-A');state['arms']='Stirring';
