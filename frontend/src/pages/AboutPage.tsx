@@ -109,7 +109,7 @@ export const AboutPage: React.FC = () => {
             “A field instrument earns trust when every accuracy claim is reproducible, every
             simulator boundary is stated plainly, and every treatment waits for human judgment.”
           </blockquote>
-          <p className="mt-6 max-w-[62ch] text-base leading-relaxed text-[var(--text-muted)]">
+          <p className="mt-6 max-w-[62ch] text-base leading-relaxed text-[var(--text-secondary)]">
             Kanmani (<span className="font-kannada font-semibold text-[var(--text-primary)]">ಕಣ್ಮಣಿ</span>)
             was engineered to connect real plant pathology datasets, parameter-efficient 4-qubit
             variational quantum circuits, and real-time Gazebo Harmonic rover navigation into one
@@ -120,32 +120,32 @@ export const AboutPage: React.FC = () => {
 
         {/* Parallax Bespoke Botanical & Quantum Specimen Plate */}
         <div className="lg:col-span-5">
-          <div className="about-parallax-plate specimen-glass overflow-hidden rounded-[2rem] p-6 text-white">
-            <div className="flex items-center justify-between font-mono text-[11px] text-emerald-200/80">
+          <div className="about-parallax-plate specimen-glass overflow-hidden rounded-[2rem] p-6 text-[var(--specimen-text)]">
+            <div className="flex items-center justify-between font-mono text-[11px] text-[var(--specimen-muted)]">
               <span>Specimen Plate 01 — Tomato Leaf + 4q Lattice</span>
-              <span>v2.2</span>
+              <span className="text-[var(--specimen-accent)]">v2.2</span>
             </div>
             <svg viewBox="0 0 360 280" className="my-4 w-full" role="img" aria-label="Botanical leaf venation overlaid with 4-qubit entanglement lattice">
               {/* Architectural axes */}
-              <line x1="180" y1="16" x2="180" y2="264" stroke="#224634" strokeWidth="1" />
-              <line x1="20" y1="140" x2="340" y2="140" stroke="#224634" strokeWidth="1" />
-              <circle cx="180" cy="140" r="96" fill="none" stroke="#2A5841" strokeWidth="1" strokeDasharray="4 4" />
-              <circle cx="180" cy="140" r="62" fill="none" stroke="#366E52" strokeWidth="1" />
+              <line x1="180" y1="16" x2="180" y2="264" stroke="var(--specimen-border)" strokeWidth="1" />
+              <line x1="20" y1="140" x2="340" y2="140" stroke="var(--specimen-border)" strokeWidth="1" />
+              <circle cx="180" cy="140" r="96" fill="none" stroke="var(--specimen-border)" strokeWidth="1" strokeDasharray="4 4" />
+              <circle cx="180" cy="140" r="62" fill="none" stroke="var(--specimen-border)" strokeWidth="1.2" />
               {/* Stylized botanical leaf silhouette */}
               <path
                 d="M 180 42 C 236 74, 248 158, 180 236 C 112 158, 124 74, 180 42 Z"
-                fill="#136F3A"
+                fill="var(--status-success)"
                 fillOpacity="0.28"
-                stroke="#6ee7b7"
+                stroke="var(--specimen-accent)"
                 strokeWidth="1.8"
               />
               {/* Leaf venation */}
-              <path d="M 180 62 L 180 220" stroke="#a7f3d0" strokeWidth="1.3" />
-              <path d="M 180 105 L 214 88 M 180 105 L 146 88" stroke="#a7f3d0" strokeWidth="1" />
-              <path d="M 180 145 L 222 128 M 180 145 L 138 128" stroke="#a7f3d0" strokeWidth="1" />
-              <path d="M 180 185 L 210 172 M 180 185 L 150 172" stroke="#a7f3d0" strokeWidth="1" />
+              <path d="M 180 62 L 180 220" stroke="var(--specimen-accent)" strokeOpacity="0.7" strokeWidth="1.3" />
+              <path d="M 180 105 L 214 88 M 180 105 L 146 88" stroke="var(--specimen-accent)" strokeOpacity="0.7" strokeWidth="1" />
+              <path d="M 180 145 L 222 128 M 180 145 L 138 128" stroke="var(--specimen-accent)" strokeOpacity="0.7" strokeWidth="1" />
+              <path d="M 180 185 L 210 172 M 180 185 L 150 172" stroke="var(--specimen-accent)" strokeOpacity="0.7" strokeWidth="1" />
               {/* 4-qubit entanglement diamond */}
-              <polygon points="180,58 262,140 180,222 98,140" fill="none" stroke="#fbbf24" strokeWidth="1.6" />
+              <polygon points="180,58 262,140 180,222 98,140" fill="none" stroke="var(--specimen-highlight)" strokeWidth="1.6" />
               {[
                 { x: 180, y: 58, label: 'q0' },
                 { x: 262, y: 140, label: 'q1' },
@@ -153,14 +153,14 @@ export const AboutPage: React.FC = () => {
                 { x: 98, y: 140, label: 'q3' },
               ].map((q) => (
                 <g key={q.label}>
-                  <circle cx={q.x} cy={q.y} r="11" fill="#0E2017" stroke="#fbbf24" strokeWidth="1.8" />
-                  <text x={q.x - 7} y={q.y + 3.5} fill="#fde68a" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+                  <circle cx={q.x} cy={q.y} r="11" fill="var(--specimen-bg)" stroke="var(--specimen-highlight)" strokeWidth="1.8" />
+                  <text x={q.x - 7} y={q.y + 3.5} fill="var(--specimen-highlight)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
                     {q.label}
                   </text>
                 </g>
               ))}
             </svg>
-            <p className="font-mono text-[11px] text-emerald-100/75">
+            <p className="font-mono text-[11px] text-[var(--specimen-muted)]">
               PennyLane <code>default.qubit</code> statevector evaluation — 4 single-qubit PauliZ +
               4 ring correlation PauliZ⊗PauliZ observables.
             </p>
@@ -187,7 +187,7 @@ export const AboutPage: React.FC = () => {
                 {m.target.toFixed(m.decimals)}
                 {m.suffix}
               </div>
-              <div className="mt-2 text-xs font-medium text-[var(--text-muted)]">{m.label}</div>
+              <div className="mt-2 text-xs font-medium text-[var(--text-secondary)]">{m.label}</div>
             </div>
           ))}
         </div>
@@ -203,7 +203,7 @@ export const AboutPage: React.FC = () => {
             >
               Engineering milestones
             </h2>
-            <p className="mt-2 text-sm text-[var(--text-muted)]">
+            <p className="mt-2 text-sm text-[var(--text-secondary)]">
               Select any stage to inspect the architectural choices and verified outcomes.
             </p>
           </div>
@@ -228,11 +228,11 @@ export const AboutPage: React.FC = () => {
                   onClick={() => setSelectedMilestone(idx)}
                   className={`w-full rounded-2xl border px-5 py-4 text-left transition-colors ${
                     active
-                      ? 'border-[var(--accent-primary)] bg-white shadow-sm'
-                      : 'border-[var(--border-subtle)] bg-white/60 hover:bg-white'
+                      ? 'border-[var(--accent-primary)] bg-[var(--bg-surface)] shadow-sm'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]/65 hover:bg-[var(--bg-surface)]'
                   }`}
                 >
-                  <div className="font-mono text-[11px] font-semibold text-[#9A5B06]">{item.phase}</div>
+                  <div className="font-mono text-[11px] font-semibold text-[var(--accent-primary)]">{item.phase}</div>
                   <div className="mt-0.5 font-display text-base font-bold text-[var(--text-primary)]">
                     {item.title}
                   </div>
@@ -241,26 +241,26 @@ export const AboutPage: React.FC = () => {
             })}
           </div>
 
-          <div className="flex flex-col justify-between rounded-3xl border border-[var(--border-subtle)] bg-white p-8 shadow-sm lg:col-span-7">
+          <div className="flex flex-col justify-between rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 shadow-sm lg:col-span-7">
             <div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5ECE0]">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
                 <div
                   className="h-full origin-left rounded-full bg-[var(--accent-primary)] transition-transform duration-500"
                   style={{ transform: `scaleX(${(selectedMilestone + 1) / TIMELINE_ITEMS.length})` }}
                 />
               </div>
-              <div className="mt-6 font-mono text-xs font-semibold text-[#9A5B06]">
+              <div className="mt-6 font-mono text-xs font-semibold text-[var(--accent-primary)]">
                 {TIMELINE_ITEMS[selectedMilestone].phase} of {TIMELINE_ITEMS.length}
               </div>
               <h3 className="mt-2 font-display text-2xl font-bold text-[var(--text-primary)]">
                 {TIMELINE_ITEMS[selectedMilestone].title}
               </h3>
-              <p className="mt-4 max-w-[60ch] text-base leading-relaxed text-[var(--text-muted)]">
+              <p className="mt-4 max-w-[60ch] text-base leading-relaxed text-[var(--text-secondary)]">
                 {TIMELINE_ITEMS[selectedMilestone].summary}
               </p>
             </div>
 
-            <div className="mt-8 flex items-center gap-2.5 rounded-2xl border border-[#136F3A]/20 bg-[#F2F7F3] px-4 py-3 text-sm font-medium text-[#0E582D]">
+            <div className="mt-8 flex items-center gap-2.5 rounded-2xl border border-[var(--status-success)]/25 bg-[var(--accent-tint)] px-4 py-3 text-sm font-medium text-[var(--status-success)]">
               <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{TIMELINE_ITEMS[selectedMilestone].outcome}</span>
             </div>
@@ -270,3 +270,4 @@ export const AboutPage: React.FC = () => {
     </div>
   );
 };
+

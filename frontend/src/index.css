@@ -3,19 +3,41 @@
 @tailwind utilities;
 
 :root {
-  /* Phase 1 Verified 5-Token Botanical Field-Lab System (WCAG AA/AAA) */
-  --bg-primary: #F2F4EE;
-  --bg-surface: #FFFFFF;
-  --text-primary: #0F2419;
-  --text-muted: #43584B;
-  --accent-primary: #136F3A;
+  /* ==========================================================================
+   * Kanmani (ಕಣ್ಮಣಿ) — Optical Verdigris & Mineral Field-Lab Color System
+   * 100% sRGB in-gamut, OKLCH-calibrated, WCAG 2.1 AA/AAA verified
+   * ========================================================================== */
 
-  /* Supporting Structural & Instrument Tokens */
-  --accent-primary-hover: #0E582D;
-  --accent-harvest: #9A5B06;
-  --border-subtle: #D5DDD0;
-  --specimen-dark: #0E2017;
-  --specimen-surface: #152C21;
+  /* 60% Dominant Tinted Surfaces (Hue 138-146°, zero flat #000/#FFF) */
+  --bg-canvas: #EEF3EC;           /* oklch(0.958 0.010 138) */
+  --bg-surface: #F9FBF8;          /* oklch(0.986 0.005 138) */
+  --bg-elevated: #E3E9E1;         /* oklch(0.928 0.013 140) */
+  --border-subtle: #CAD2C9;       /* oklch(0.855 0.015 142) */
+  --border-strong: #747D74;       /* oklch(0.580 0.018 146) — 3.79:1 UI-AA */
+
+  /* 30% Content & Ink Hierarchy (Hue 150-152°) */
+  --text-primary: #121C14;        /* oklch(0.215 0.022 152) — 15.53:1 AAA */
+  --text-secondary: #4A544B;      /* oklch(0.435 0.020 150) — 7.02:1 AAA */
+
+  /* 10% Singular High-Contrast Accent — Optical Verdigris Teal (Hue 196°) */
+  --accent-primary: #0E5D5E;      /* oklch(0.435 0.070 196) — 7.34:1 AAA w/ contrast */
+  --accent-hover: #054B4C;        /* oklch(0.375 0.062 196) — 9.52:1 AAA */
+  --accent-tint: #DBEEEE;         /* oklch(0.935 0.020 196) */
+  --accent-contrast: #F7FBFB;     /* oklch(0.985 0.004 196) */
+
+  /* Functional Status Tokens (each >= 47° OKLCH hue from accent & peers) */
+  --status-success: #286931;      /* oklch(0.465 0.110 146) — 6.40:1 AA */
+  --status-warning: #936112;      /* oklch(0.535 0.108 72)  — 5.10:1 AA */
+  --status-error: #A72B2C;        /* oklch(0.485 0.160 25)  — 6.67:1 AA */
+
+  /* Optical Specimen Chamber Tokens (for 3D Gazebo & Quantum Circuit Frames) */
+  --specimen-bg: #0A1812;         /* oklch(0.195 0.024 162) */
+  --specimen-elevated: #16271F;   /* oklch(0.255 0.028 162) */
+  --specimen-border: #2D3E35;     /* oklch(0.345 0.026 162) */
+  --specimen-text: #EEF3EF;       /* oklch(0.960 0.008 150) — 16.23:1 AAA */
+  --specimen-muted: #B0BDB4;      /* oklch(0.785 0.018 156) — 9.36:1 AAA */
+  --specimen-accent: #59C6C7;     /* oklch(0.765 0.100 196) — 8.96:1 AAA */
+  --specimen-highlight: #E5BD61;  /* oklch(0.815 0.120 86)  — 10.23:1 AAA */
 
   /* Fluid Modular Type Scale */
   --type-hero: clamp(2.65rem, 5.4vw, 4.9rem);
@@ -26,22 +48,23 @@
 
 @layer base {
   html {
-    background-color: var(--bg-primary);
+    background-color: var(--bg-canvas);
     color: var(--text-primary);
   }
 
   body {
     font-family: 'DM Sans', 'Noto Sans Kannada', system-ui, -apple-system, sans-serif;
-    background-color: var(--bg-primary);
+    background-color: var(--bg-canvas);
     color: var(--text-primary);
     font-size: var(--type-body);
     line-height: 1.62;
     overflow-x: clip;
+    transition: background-color 220ms ease, color 220ms ease;
   }
 
   ::selection {
-    background-color: rgba(19, 111, 58, 0.2);
-    color: #0F2419;
+    background-color: var(--accent-tint);
+    color: var(--text-primary);
   }
 
   code,
@@ -67,12 +90,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle architectural paper grain via inline SVG data URI (zero external URLs) */
+/* Subtle mineral paper grain via inline SVG data URI */
 .paper-grain {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.036'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
 }
 
-/* Spatial elevation & 3D perspective utilities */
+/* Spatial 3D perspective utilities */
 .perspective-stage {
   perspective: 1280px;
 }
@@ -85,14 +108,17 @@
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   box-shadow:
-    0 12px 32px rgba(15, 36, 25, 0.05),
-    0 1px 0 rgba(255, 255, 255, 0.9) inset;
-  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease;
+    0 12px 32px color-mix(in srgb, var(--text-primary) 5%, transparent),
+    0 1px 0 var(--bg-surface) inset;
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    background-color 0.22s ease;
 }
 
 .field-card:hover {
   transform: translate3d(0, -5px, 0);
-  border-color: rgba(19, 111, 58, 0.42);
+  border-color: var(--accent-primary);
 }
 
 .field-card:active {
@@ -102,28 +128,28 @@
 .specimen-glass {
   background: linear-gradient(
     152deg,
-    rgba(21, 44, 33, 0.92) 0%,
-    rgba(11, 26, 19, 0.96) 100%
+    var(--specimen-elevated) 0%,
+    var(--specimen-bg) 100%
   );
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(190, 242, 100, 0.16);
+  border: 1px solid var(--specimen-border);
   box-shadow:
-    0 24px 54px rgba(8, 22, 15, 0.26),
-    0 1px 0 rgba(255, 255, 255, 0.09) inset;
+    0 24px 54px color-mix(in srgb, var(--specimen-bg) 34%, transparent),
+    0 1px 0 color-mix(in srgb, var(--specimen-text) 8%, transparent) inset;
 }
 
 .glass-panel {
-  background: rgba(14, 23, 18, 0.86);
+  background: color-mix(in srgb, var(--specimen-bg) 88%, transparent);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--specimen-border);
 }
 
 .sand-card {
-  background: #ffffff;
-  border: 1px solid #d5ddd0;
-  box-shadow: 0 10px 28px rgba(15, 36, 25, 0.06);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--text-primary) 6%, transparent);
 }
 
 /* Custom subtle scrollbars */
@@ -135,17 +161,18 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(19, 111, 58, 0.28);
+  background: color-mix(in srgb, var(--accent-primary) 32%, transparent);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(19, 111, 58, 0.48);
+  background: color-mix(in srgb, var(--accent-primary) 55%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;
   }
+  body,
   .field-card,
   .field-card:hover,
   .field-card:active {

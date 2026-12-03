@@ -2,7 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ArrowLeft, ArrowRight, Check, Loader2, MapPin, ShieldCheck } from 'lucide-react';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { useAuth } from '../context/AuthContext';
+import { Link } from 'react-router-dom';
 
 const SCOPES = [
   { id: 'research', label: 'Quantum ML Research Benchmark', detail: 'Evaluate our 4-qubit PennyLane pipeline on custom crop pathology datasets.' },
@@ -12,6 +15,8 @@ const SCOPES = [
 ];
 
 export const ContactPage: React.FC = () => {
+  const {user} = useAuth();
+  const [submitError, setSubmitError] = useState('');
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [scope, setScope] = useState<string>('research');
   const [name, setName] = useState('');
@@ -42,7 +47,7 @@ export const ContactPage: React.FC = () => {
   // Subtle magnetic pull on primary submit button
   useEffect(() => {
     const btn = submitBtnRef.current;
-    if (!btn || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!btn || !window.matchMedia('(min-width: 1024px) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) return;
     const xTo = gsap.quickTo(btn, 'x', { duration: 0.35, ease: 'power3.out' });
     const yTo = gsap.quickTo(btn, 'y', { duration: 0.35, ease: 'power3.out' });
     const onMove = (e: PointerEvent) => {
@@ -59,6 +64,7 @@ export const ContactPage: React.FC = () => {
     return () => {
       btn.removeEventListener('pointermove', onMove);
       btn.removeEventListener('pointerleave', onLeave);
+      xTo.tween.kill(); yTo.tween.kill(); gsap.set(btn, {clearProps:'transform'});
     };
   }, [step]);
 
@@ -85,30 +91,17 @@ export const ContactPage: React.FC = () => {
       setStep(2);
       return;
     }
+    setSubmitError('');
+    if (!user || !db) { setSubmitError('Sign in before sending your request. Your details are kept on this page.'); return; }
+    if (email.trim().toLowerCase() !== user.email.toLowerCase()) {setSubmitError('Use your signed-in email address for this request.');return;}
     setSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE}/api/contact`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scope, name: name.trim(), email: email.trim(), organization: org.trim(), notes: notes.trim() }),
+      const result = await addDoc(collection(db,'kanmaniUsers',user.id,'inquiries'), {
+        scope,name:name.trim(),email:user.email,organization:org.trim(),notes:notes.trim(),createdAt:serverTimestamp(),
       });
-      if (res.ok) {
-        const data = (await res.json()) as { referenceId: string; receivedAt: string };
-        setReceipt(data);
-      } else {
-        setReceipt({
-          referenceId: `KAN-LOCAL-${Date.now().toString().slice(-5)}`,
-          receivedAt: new Date().toISOString(),
-        });
-      }
-    } catch {
-      setReceipt({
-        referenceId: `KAN-LOCAL-${Date.now().toString().slice(-5)}`,
-        receivedAt: new Date().toISOString(),
-      });
-    } finally {
-      setSubmitting(false);
-    }
+      setReceipt({referenceId:result.id,receivedAt:new Date().toISOString()});
+    } catch { setSubmitError('Your request was not saved. Check your connection and try again.'); }
+    finally {setSubmitting(false);}
   };
 
   return (
@@ -122,28 +115,27 @@ export const ContactPage: React.FC = () => {
           >
             Start a technical field pilot
           </h1>
-          <p className="mt-4 max-w-[48ch] text-base leading-relaxed text-[var(--text-muted)]">
+          <p className="mt-4 max-w-[48ch] text-base leading-relaxed text-[var(--text-secondary)]">
             Share your crop dataset, robotics lab environment, or Kannada extension requirements.
             We respond with reproducible benchmarks and deployment documentation.
           </p>
 
-          <div className="mt-8 space-y-4 rounded-3xl border border-[var(--border-subtle)] bg-white p-6">
+          <div className="mt-8 space-y-4 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
             <div className="flex items-start gap-3">
               <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
               <div>
                 <div className="font-display text-sm font-bold text-[var(--text-primary)]">
                   Kanmani Robotics &amp; QML Lab
                 </div>
-                <div className="text-xs text-[var(--text-muted)]">
+                <div className="text-xs text-[var(--text-secondary)]">
                   Bengaluru &amp; Karnataka Precision Agriculture Corridor
                 </div>
               </div>
             </div>
             <div className="flex items-start gap-3 border-t border-[var(--border-subtle)] pt-4">
-              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#9A5B06]" aria-hidden="true" />
-              <div className="text-xs leading-relaxed text-[var(--text-muted)]">
-                Inquiries submitted in local workspace mode are logged in-memory by the FastAPI
-                server without transmitting personal data to third-party services.
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--status-success)]" aria-hidden="true" />
+              <div className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                Requests are stored privately in Firebase under your account. Only submit details you want the Kanmani project to retain.
               </div>
             </div>
           </div>
@@ -151,18 +143,32 @@ export const ContactPage: React.FC = () => {
 
         {/* Right 3-Step Interactive Form */}
         <div className="lg:col-span-7">
-          <div className="rounded-[2rem] border border-[var(--border-subtle)] bg-white p-6 shadow-[0_18px_46px_rgba(15,36,25,0.07)] sm:p-9">
+          <div className="rounded-[2rem] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[0_18px_46px_color-mix(in_srgb,var(--text-primary)_7%,transparent)] sm:p-9">
             {!receipt ? (
               <form onSubmit={handleSubmit} noValidate>
+                {!user && (
+                  <p className="mb-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-2.5 text-sm text-[var(--text-secondary)]">
+                    Requests are private.{' '}
+                    <Link to="/login" className="font-semibold text-[var(--accent-primary)] underline">
+                      Sign in
+                    </Link>{' '}
+                    before completing this form.
+                  </p>
+                )}
+                {submitError && (
+                  <p role="alert" className="mb-4 rounded-xl border border-[var(--status-error)]/30 bg-[var(--bg-canvas)] px-4 py-2.5 text-sm font-medium text-[var(--status-error)]">
+                    {submitError}
+                  </p>
+                )}
                 {/* GPU-Only ScaleX Step Progress */}
                 <div className="mb-8">
-                  <div className="flex items-center justify-between font-mono text-xs text-[var(--text-muted)]">
+                  <div className="flex items-center justify-between font-mono text-xs text-[var(--text-secondary)]">
                     <span>Step {step} of 3</span>
                     <span>
                       {step === 1 ? 'Choose scope' : step === 2 ? 'Contact details' : 'Review & confirm'}
                     </span>
                   </div>
-                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E5ECE0]">
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
                     <div
                       className="h-full origin-left rounded-full bg-[var(--accent-primary)] transition-transform duration-300"
                       style={{ transform: `scaleX(${step / 3})` }}
@@ -187,8 +193,8 @@ export const ContactPage: React.FC = () => {
                               onClick={() => setScope(item.id)}
                               className={`rounded-2xl border p-4 text-left transition-colors ${
                                 selected
-                                  ? 'border-[var(--accent-primary)] bg-[#F2F7F3]'
-                                  : 'border-[var(--border-subtle)] bg-white hover:border-[#136F3A]/40'
+                                  ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
+                                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-primary)]/50'
                               }`}
                             >
                               <div className="flex items-center justify-between">
@@ -198,14 +204,14 @@ export const ContactPage: React.FC = () => {
                                 <span
                                   className={`flex h-5 w-5 items-center justify-center rounded-full border ${
                                     selected
-                                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
-                                      : 'border-[var(--border-subtle)]'
+                                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+                                      : 'border-[var(--border-strong)]'
                                   }`}
                                 >
                                   {selected && <Check className="h-3 w-3" aria-hidden="true" />}
                                 </span>
                               </div>
-                              <p className="mt-1 text-xs text-[var(--text-muted)]">{item.detail}</p>
+                              <p className="mt-1 text-xs text-[var(--text-secondary)]">{item.detail}</p>
                             </button>
                           );
                         })}
@@ -224,7 +230,7 @@ export const ContactPage: React.FC = () => {
                           Full name
                         </label>
                         <input
-                          id="contact-name"
+                          id="contact-name" maxLength={120} autoComplete="name"
                           type="text"
                           value={name}
                           onChange={(e) => {
@@ -234,10 +240,10 @@ export const ContactPage: React.FC = () => {
                           aria-invalid={Boolean(errors.name)}
                           aria-describedby={errors.name ? 'contact-name-err' : undefined}
                           placeholder="Dr. Ananya Rao"
-                          className="mt-1.5 w-full rounded-xl border border-[var(--border-subtle)] bg-[#F8FAF6] px-4 py-3 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--accent-primary)] focus:bg-white"
+                          className="mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--accent-primary)] focus:bg-[var(--bg-surface)]"
                         />
                         {errors.name && (
-                          <p id="contact-name-err" className="mt-1 text-xs text-red-700">
+                          <p id="contact-name-err" className="mt-1 text-xs text-[var(--status-error)]">
                             {errors.name}
                           </p>
                         )}
@@ -249,7 +255,7 @@ export const ContactPage: React.FC = () => {
                             Work email
                           </label>
                           <input
-                            id="contact-email"
+                            id="contact-email" maxLength={180} autoComplete="email"
                             type="email"
                             value={email}
                             onChange={(e) => {
@@ -259,10 +265,10 @@ export const ContactPage: React.FC = () => {
                             aria-invalid={Boolean(errors.email)}
                             aria-describedby={errors.email ? 'contact-email-err' : undefined}
                             placeholder="ananya@agrolab.org"
-                            className="mt-1.5 w-full rounded-xl border border-[var(--border-subtle)] bg-[#F8FAF6] px-4 py-3 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--accent-primary)] focus:bg-white"
+                            className="mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--accent-primary)] focus:bg-[var(--bg-surface)]"
                           />
                           {errors.email && (
-                            <p id="contact-email-err" className="mt-1 text-xs text-red-700">
+                            <p id="contact-email-err" className="mt-1 text-xs text-[var(--status-error)]">
                               {errors.email}
                             </p>
                           )}
@@ -273,7 +279,7 @@ export const ContactPage: React.FC = () => {
                             Organization or farm
                           </label>
                           <input
-                            id="contact-org"
+                            id="contact-org" maxLength={160} autoComplete="organization"
                             type="text"
                             value={org}
                             onChange={(e) => {
@@ -283,10 +289,10 @@ export const ContactPage: React.FC = () => {
                             aria-invalid={Boolean(errors.org)}
                             aria-describedby={errors.org ? 'contact-org-err' : undefined}
                             placeholder="UAS Bengaluru Precision Lab"
-                            className="mt-1.5 w-full rounded-xl border border-[var(--border-subtle)] bg-[#F8FAF6] px-4 py-3 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--accent-primary)] focus:bg-white"
+                            className="mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--accent-primary)] focus:bg-[var(--bg-surface)]"
                           />
                           {errors.org && (
-                            <p id="contact-org-err" className="mt-1 text-xs text-red-700">
+                            <p id="contact-org-err" className="mt-1 text-xs text-[var(--status-error)]">
                               {errors.org}
                             </p>
                           )}
@@ -298,12 +304,12 @@ export const ContactPage: React.FC = () => {
                           Project goals (optional)
                         </label>
                         <textarea
-                          id="contact-notes"
+                          id="contact-notes" maxLength={2000}
                           rows={3}
                           value={notes}
                           onChange={(e) => setNotes(e.target.value)}
                           placeholder="Tell us about your crop varieties, rover hardware, or evaluation timeline."
-                          className="mt-1.5 w-full rounded-xl border border-[var(--border-subtle)] bg-[#F8FAF6] px-4 py-3 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--accent-primary)] focus:bg-white"
+                          className="mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--accent-primary)] focus:bg-[var(--bg-surface)]"
                         />
                       </div>
                     </div>
@@ -314,26 +320,26 @@ export const ContactPage: React.FC = () => {
                       <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
                         Review your pilot request
                       </h2>
-                      <dl className="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[#F8FAF6] px-5 text-sm">
+                      <dl className="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-5 text-sm">
                         <div className="flex justify-between gap-4 py-3">
-                          <dt className="text-[var(--text-muted)]">Scope</dt>
+                          <dt className="text-[var(--text-secondary)]">Scope</dt>
                           <dd className="font-semibold text-[var(--text-primary)]">
                             {SCOPES.find((s) => s.id === scope)?.label}
                           </dd>
                         </div>
                         <div className="flex justify-between gap-4 py-3">
-                          <dt className="text-[var(--text-muted)]">Contact</dt>
+                          <dt className="text-[var(--text-secondary)]">Contact</dt>
                           <dd className="font-semibold text-[var(--text-primary)]">
                             {name} ({email})
                           </dd>
                         </div>
                         <div className="flex justify-between gap-4 py-3">
-                          <dt className="text-[var(--text-muted)]">Organization</dt>
+                          <dt className="text-[var(--text-secondary)]">Organization</dt>
                           <dd className="font-semibold text-[var(--text-primary)]">{org}</dd>
                         </div>
                         {notes.trim() && (
                           <div className="py-3">
-                            <dt className="text-[var(--text-muted)]">Notes</dt>
+                            <dt className="text-[var(--text-secondary)]">Notes</dt>
                             <dd className="mt-1 text-[var(--text-primary)]">{notes}</dd>
                           </div>
                         )}
@@ -348,7 +354,7 @@ export const ContactPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-4 py-2.5 font-display text-xs font-semibold text-[var(--text-primary)] hover:bg-black/5"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-4 py-2.5 font-display text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)]"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back
                     </button>
@@ -360,7 +366,7 @@ export const ContactPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleContinue}
-                      className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-primary)] px-6 py-2.5 font-display text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)]"
+                      className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-primary)] px-6 py-2.5 font-display text-sm font-semibold text-[var(--accent-contrast)] transition-colors hover:bg-[var(--accent-hover)]"
                     >
                       Continue <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -369,7 +375,7 @@ export const ContactPage: React.FC = () => {
                       ref={submitBtnRef}
                       type="submit"
                       disabled={submitting}
-                      className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-primary)] px-7 py-3 font-display text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+                      className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-primary)] px-7 py-3 font-display text-sm font-semibold text-[var(--accent-contrast)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
                     >
                       {submitting ? (
                         <>
@@ -387,11 +393,11 @@ export const ContactPage: React.FC = () => {
             ) : (
               <div ref={stepPanelRef} className="py-6 text-center">
                 <svg viewBox="0 0 80 80" className="mx-auto h-16 w-16" role="img" aria-label="Request confirmed">
-                  <circle cx="40" cy="40" r="36" fill="#E5F2EA" stroke="#136F3A" strokeWidth="2.5" />
+                  <circle cx="40" cy="40" r="36" fill="var(--accent-tint)" stroke="var(--status-success)" strokeWidth="2.5" />
                   <path
                     d="M 24 41 L 35 52 L 56 29"
                     fill="none"
-                    stroke="#136F3A"
+                    stroke="var(--status-success)"
                     strokeWidth="4"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -400,11 +406,11 @@ export const ContactPage: React.FC = () => {
                 <h2 className="mt-5 font-display text-2xl font-bold text-[var(--text-primary)]">
                   Pilot request logged
                 </h2>
-                <p className="mx-auto mt-2 max-w-md text-sm text-[var(--text-muted)]">
+                <p className="mx-auto mt-2 max-w-md text-sm text-[var(--text-secondary)]">
                   Thank you, <strong className="text-[var(--text-primary)]">{name}</strong>. Your
                   inquiry for <strong className="text-[var(--text-primary)]">{org}</strong> has been
                   recorded under reference{' '}
-                  <code className="rounded bg-[#F2F4EE] px-2 py-0.5 font-mono text-xs font-bold text-[var(--accent-primary)]">
+                  <code className="rounded bg-[var(--accent-tint)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--accent-primary)]">
                     {receipt.referenceId}
                   </code>
                   .
@@ -416,7 +422,7 @@ export const ContactPage: React.FC = () => {
                     setStep(1);
                     setNotes('');
                   }}
-                  className="mt-6 rounded-full border border-[var(--border-subtle)] px-5 py-2.5 font-display text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                  className="mt-6 rounded-full border border-[var(--border-strong)] px-5 py-2.5 font-display text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-tint)]"
                 >
                   Submit another inquiry
                 </button>
@@ -428,3 +434,4 @@ export const ContactPage: React.FC = () => {
     </div>
   );
 };
+

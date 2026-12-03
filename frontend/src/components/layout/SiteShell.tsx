@@ -28,7 +28,7 @@ export const SiteShell: React.FC<SiteShellProps> = ({ children }) => {
     const mm = gsap.matchMedia();
     let tickerFn: ((time: number) => void) | null = null;
 
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
+    mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
       const lenis = new Lenis({
         duration: 1.15,
         smoothWheel: true,
@@ -121,7 +121,7 @@ export const SiteShell: React.FC<SiteShellProps> = ({ children }) => {
       if (!target) return;
       const href = target.getAttribute('href');
       if (!href || href.length <= 1) return;
-      const dest = document.querySelector(href);
+      const dest = document.getElementById(decodeURIComponent(href.slice(1)));
       if (dest && lenisRef.current) {
         e.preventDefault();
         lenisRef.current.scrollTo(dest as HTMLElement, { offset: -86 });
@@ -132,7 +132,7 @@ export const SiteShell: React.FC<SiteShellProps> = ({ children }) => {
   }, []);
 
   return (
-    <div className={isEditorial ? 'paper-grain min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]' : 'min-h-screen'}>
+    <div className={isEditorial ? 'paper-grain min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] transition-colors duration-200' : 'min-h-screen'}>
       {isEditorial && (
         <div
           ref={progressRef}
@@ -142,26 +142,26 @@ export const SiteShell: React.FC<SiteShellProps> = ({ children }) => {
         />
       )}
 
-      <main ref={pageRef} key={location.pathname}>
+      <main id="main-content" tabIndex={-1} ref={pageRef} key={location.pathname}>
         {children}
       </main>
 
       {isEditorial && (
-        <footer className="border-t border-[var(--border-subtle)] bg-[#E9EDE3]">
+        <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
           <div className="mx-auto max-w-7xl px-4 py-14 sm:px-8">
             <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
               <div className="md:col-span-5">
                 <Link to="/" className="inline-flex items-center gap-2.5">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-white">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-[var(--accent-contrast)]">
                     <Sprout className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <span className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)]">
                     Kanmani <span className="font-kannada text-[var(--accent-primary)]">ಕಣ್ಮಣಿ</span>
                   </span>
                 </Link>
-                <p className="mt-4 max-w-sm text-sm leading-relaxed text-[var(--text-muted)]">
-                  Autonomous precision tomato inspection combining a primary 4-qubit PennyLane
-                  quantum classifier with live Gazebo Harmonic robotics and locked Kannada/English
+                <p className="mt-4 max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
+                  Autonomous precision tomato inspection combining a 4-qubit PennyLane
+                  quantum classifier with live Gazebo Harmonic robotics and Kannada/English
                   voice guidance.
                 </p>
               </div>
@@ -169,30 +169,30 @@ export const SiteShell: React.FC<SiteShellProps> = ({ children }) => {
               <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
                 <div>
                   <div className="font-display text-sm font-bold text-[var(--text-primary)]">Explore</div>
-                  <ul className="mt-3 space-y-2 text-sm text-[var(--text-muted)]">
-                    <li><Link to="/" className="hover:text-[var(--accent-primary)]">Overview</Link></li>
-                    <li><Link to="/work" className="hover:text-[var(--accent-primary)]">Work &amp; Modules</Link></li>
-                    <li><Link to="/about" className="hover:text-[var(--accent-primary)]">About &amp; Research</Link></li>
-                    <li><Link to="/contact" className="hover:text-[var(--accent-primary)]">Field Pilot Inquiry</Link></li>
+                  <ul className="mt-3 space-y-2 text-sm text-[var(--text-secondary)]">
+                    <li><Link to="/" className="transition-colors hover:text-[var(--accent-primary)]">Overview</Link></li>
+                    <li><Link to="/work" className="transition-colors hover:text-[var(--accent-primary)]">Work &amp; Modules</Link></li>
+                    <li><Link to="/about" className="transition-colors hover:text-[var(--accent-primary)]">About &amp; Research</Link></li>
+                    <li><Link to="/contact" className="transition-colors hover:text-[var(--accent-primary)]">Field Pilot Inquiry</Link></li>
                   </ul>
                 </div>
 
                 <div>
                   <div className="font-display text-sm font-bold text-[var(--text-primary)]">Live Console</div>
-                  <ul className="mt-3 space-y-2 text-sm text-[var(--text-muted)]">
-                    <li><Link to="/kanmani-rover" className="hover:text-[var(--accent-primary)]">3D Gazebo Twin</Link></li>
-                    <li><Link to="/predict" className="hover:text-[var(--accent-primary)]">Quantum Disease Lab</Link></li>
-                    <li><Link to="/quantum-defense" className="hover:text-[var(--accent-primary)]">Quantum Defense</Link></li>
-                    <li><Link to="/login" className="hover:text-[var(--accent-primary)]">Operator Sign In</Link></li>
+                  <ul className="mt-3 space-y-2 text-sm text-[var(--text-secondary)]">
+                    <li><Link to="/kanmani-rover" className="transition-colors hover:text-[var(--accent-primary)]">3D Gazebo Twin</Link></li>
+                    <li><Link to="/predict" className="transition-colors hover:text-[var(--accent-primary)]">Quantum Disease Lab</Link></li>
+                    <li><Link to="/quantum-defense" className="transition-colors hover:text-[var(--accent-primary)]">Quantum Defense</Link></li>
+                    <li><Link to="/login" className="transition-colors hover:text-[var(--accent-primary)]">Operator Sign In</Link></li>
                   </ul>
                 </div>
 
                 <div className="col-span-2 sm:col-span-1">
-                  <div className="font-display text-sm font-bold text-[var(--text-primary)]">Verified Benchmark</div>
-                  <div className="mt-3 rounded-2xl border border-[var(--border-subtle)] bg-white p-3.5 font-mono text-xs">
-                    <div className="text-[var(--text-muted)]">4q PennyLane VQC</div>
+                  <div className="font-display text-sm font-bold text-[var(--text-primary)]">Recorded benchmark</div>
+                  <div className="mt-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 font-mono text-xs">
+                    <div className="text-[var(--text-secondary)]">4q PennyLane VQC</div>
                     <div className="mt-0.5 text-lg font-bold text-[var(--accent-primary)]">{stats.qAcc}</div>
-                    <div className="text-[11px] text-[var(--text-muted)]">
+                    <div className="text-[11px] text-[var(--text-secondary)]">
                       {stats.qParams} params on n={stats.n} test
                     </div>
                   </div>
@@ -200,7 +200,7 @@ export const SiteShell: React.FC<SiteShellProps> = ({ children }) => {
               </div>
             </div>
 
-            <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-6 text-xs text-[var(--text-muted)]">
+            <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-6 text-xs text-[var(--text-secondary)]">
               <span>
                 Kanmani AgroSense AI — PennyLane statevector simulation (<code>default.qubit</code>) &amp; Gazebo Harmonic 8.15.
               </span>
@@ -217,3 +217,4 @@ export const SiteShell: React.FC<SiteShellProps> = ({ children }) => {
     </div>
   );
 };
+

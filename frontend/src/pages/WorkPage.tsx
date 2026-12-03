@@ -36,12 +36,12 @@ const ModuleSchematicSvg: React.FC<{ kind: WorkModule['visual'] }> = ({ kind }) 
       <svg viewBox="0 0 280 110" className="h-28 w-full transition-transform duration-500 group-hover:scale-[1.03]" aria-hidden="true">
         {[18, 42, 66, 90].map((y, idx) => (
           <g key={y}>
-            <line x1="12" y1={y} x2="268" y2={y} stroke="#28503C" strokeWidth="1.4" />
-            <rect x="40" y={y - 8} width="42" height="16" rx="4" fill="#133826" stroke="#6ee7b7" strokeWidth="1" />
-            <rect x="122" y={y - 8} width="42" height="16" rx="4" fill="#133826" stroke="#6ee7b7" strokeWidth="1" />
-            <line x1="100" y1={y} x2="100" y2={18 + ((idx + 1) % 4) * 24} stroke="#fbbf24" strokeWidth="1.2" />
-            <circle cx="100" cy={y} r="3" fill="#fbbf24" />
-            <rect x="206" y={y - 8} width="50" height="16" rx="4" fill="#1B4631" stroke="#a7f3d0" strokeWidth="1" />
+            <line x1="12" y1={y} x2="268" y2={y} stroke="var(--specimen-border)" strokeWidth="1.4" />
+            <rect x="40" y={y - 8} width="42" height="16" rx="4" fill="var(--specimen-elevated)" stroke="var(--specimen-accent)" strokeWidth="1" />
+            <rect x="122" y={y - 8} width="42" height="16" rx="4" fill="var(--specimen-elevated)" stroke="var(--specimen-accent)" strokeWidth="1" />
+            <line x1="100" y1={y} x2="100" y2={18 + ((idx + 1) % 4) * 24} stroke="var(--specimen-highlight)" strokeWidth="1.2" />
+            <circle cx="100" cy={y} r="3" fill="var(--specimen-highlight)" />
+            <rect x="206" y={y - 8} width="50" height="16" rx="4" fill="var(--specimen-elevated)" stroke="var(--specimen-accent)" strokeWidth="1" />
           </g>
         ))}
       </svg>
@@ -50,11 +50,11 @@ const ModuleSchematicSvg: React.FC<{ kind: WorkModule['visual'] }> = ({ kind }) 
   if (kind === 'twin') {
     return (
       <svg viewBox="0 0 280 110" className="h-28 w-full transition-transform duration-500 group-hover:scale-[1.03]" aria-hidden="true">
-        <polygon points="140,12 248,54 140,98 32,54" fill="#102C1D" stroke="#6ee7b7" strokeWidth="1.2" />
-        <line x1="86" y1="33" x2="194" y2="76" stroke="#28503C" strokeWidth="1" />
-        <line x1="194" y1="33" x2="86" y2="76" stroke="#28503C" strokeWidth="1" />
-        <rect x="122" y="42" width="36" height="22" rx="5" fill="#F2F4EE" stroke="#136F3A" strokeWidth="2" />
-        <circle cx="140" cy="53" r="18" fill="none" stroke="#fbbf24" strokeDasharray="3 3" strokeWidth="1.3" />
+        <polygon points="140,12 248,54 140,98 32,54" fill="var(--specimen-elevated)" stroke="var(--specimen-accent)" strokeWidth="1.2" />
+        <line x1="86" y1="33" x2="194" y2="76" stroke="var(--specimen-border)" strokeWidth="1" />
+        <line x1="194" y1="33" x2="86" y2="76" stroke="var(--specimen-border)" strokeWidth="1" />
+        <rect x="122" y="42" width="36" height="22" rx="5" fill="var(--specimen-text)" stroke="var(--specimen-accent)" strokeWidth="2" />
+        <circle cx="140" cy="53" r="18" fill="none" stroke="var(--specimen-highlight)" strokeDasharray="3 3" strokeWidth="1.3" />
       </svg>
     );
   }
@@ -62,12 +62,12 @@ const ModuleSchematicSvg: React.FC<{ kind: WorkModule['visual'] }> = ({ kind }) 
     return (
       <svg viewBox="0 0 280 110" className="h-28 w-full transition-transform duration-500 group-hover:scale-[1.03]" aria-hidden="true">
         {[18, 34, 50].map((r) => (
-          <circle key={r} cx="72" cy="55" r={r} fill="none" stroke="#28503C" strokeWidth="1" />
+          <circle key={r} cx="72" cy="55" r={r} fill="none" stroke="var(--specimen-border)" strokeWidth="1" />
         ))}
-        <circle cx="72" cy="55" r="5" fill="#6ee7b7" />
-        <rect x="136" y="44" width="22" height="22" rx="3" fill="#9A5B06" stroke="#fbbf24" strokeWidth="1.4" />
-        <path d="M 72 55 Q 112 20, 166 28 T 248 54" fill="none" stroke="#fbbf24" strokeWidth="2.2" strokeDasharray="5 4" />
-        <circle cx="248" cy="54" r="6" fill="#6ee7b7" />
+        <circle cx="72" cy="55" r="5" fill="var(--specimen-accent)" />
+        <rect x="136" y="44" width="22" height="22" rx="3" fill="var(--status-warning)" stroke="var(--specimen-highlight)" strokeWidth="1.4" />
+        <path d="M 72 55 Q 112 20, 166 28 T 248 54" fill="none" stroke="var(--specimen-highlight)" strokeWidth="2.2" strokeDasharray="5 4" />
+        <circle cx="248" cy="54" r="6" fill="var(--specimen-accent)" />
       </svg>
     );
   }
@@ -75,14 +75,14 @@ const ModuleSchematicSvg: React.FC<{ kind: WorkModule['visual'] }> = ({ kind }) 
     return (
       <svg viewBox="0 0 280 110" className="h-28 w-full transition-transform duration-500 group-hover:scale-[1.03]" aria-hidden="true">
         {[
-          { x: 24, h: 72, fill: '#136F3A' },
-          { x: 88, h: 68, fill: '#22C55E' },
-          { x: 152, h: 64, fill: '#9A5B06' },
-          { x: 216, h: 72, fill: '#6ee7b7' },
+          { x: 24, h: 72, fill: 'var(--specimen-accent)' },
+          { x: 88, h: 68, fill: 'var(--status-success)' },
+          { x: 152, h: 64, fill: 'var(--specimen-highlight)' },
+          { x: 216, h: 72, fill: 'var(--specimen-accent)' },
         ].map((bar, i) => (
           <rect key={i} x={bar.x} y={96 - bar.h} width="38" height={bar.h} rx="6" fill={bar.fill} opacity="0.88" />
         ))}
-        <line x1="14" y1="96" x2="266" y2="96" stroke="#365D49" strokeWidth="1.4" />
+        <line x1="14" y1="96" x2="266" y2="96" stroke="var(--specimen-border)" strokeWidth="1.4" />
       </svg>
     );
   }
@@ -99,7 +99,7 @@ const ModuleSchematicSvg: React.FC<{ kind: WorkModule['visual'] }> = ({ kind }) 
               width="6"
               height={h}
               rx="3"
-              fill={i % 4 === 0 ? '#fbbf24' : '#6ee7b7'}
+              fill={i % 4 === 0 ? 'var(--specimen-highlight)' : 'var(--specimen-accent)'}
               opacity="0.88"
             />
           );
@@ -109,8 +109,8 @@ const ModuleSchematicSvg: React.FC<{ kind: WorkModule['visual'] }> = ({ kind }) 
   }
   return (
     <svg viewBox="0 0 280 110" className="h-28 w-full transition-transform duration-500 group-hover:scale-[1.03]" aria-hidden="true">
-      <rect x="44" y="22" width="192" height="66" rx="14" fill="#102C1D" stroke="#6ee7b7" strokeWidth="1.4" />
-      <path d="M 116 55 L 132 70 L 166 38" fill="none" stroke="#fbbf24" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="44" y="22" width="192" height="66" rx="14" fill="var(--specimen-elevated)" stroke="var(--specimen-accent)" strokeWidth="1.4" />
+      <path d="M 116 55 L 132 70 L 166 38" fill="none" stroke="var(--specimen-highlight)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 };
@@ -272,7 +272,7 @@ export const WorkPage: React.FC = () => {
           >
             Engineering modules built for verified field autonomy
           </h1>
-          <p className="mt-4 max-w-[60ch] text-base leading-relaxed text-[var(--text-muted)]">
+          <p className="mt-4 max-w-[60ch] text-base leading-relaxed text-[var(--text-secondary)]">
             Every subsystem below is live in this repository—filter by discipline to inspect the
             quantum circuits, Gazebo Harmonic robotics stack, and bilingual operator safety controls.
           </p>
@@ -281,7 +281,7 @@ export const WorkPage: React.FC = () => {
         <div
           role="tablist"
           aria-label="Filter modules by discipline"
-          className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-white p-1.5 shadow-sm"
+          className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 shadow-sm"
         >
           {FILTERS.map((item) => {
             const active = filter === item.id;
@@ -294,8 +294,8 @@ export const WorkPage: React.FC = () => {
                 onClick={() => handleFilterChange(item.id)}
                 className={`rounded-xl px-4 py-2 font-display text-xs font-semibold transition-colors ${
                   active
-                    ? 'bg-[var(--text-primary)] text-white'
-                    : 'text-[var(--text-muted)] hover:bg-black/[0.04] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {item.label}
@@ -322,23 +322,23 @@ export const WorkPage: React.FC = () => {
                 </div>
 
                 <div className="mt-5 flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F2EA] px-3 py-1 font-display text-[11px] font-semibold text-[#0E582D]">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-tint)] px-3 py-1 font-display text-[11px] font-semibold text-[var(--accent-primary)]">
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                     {mod.categoryLabel}
                   </span>
-                  <span className="font-mono text-xs font-bold text-[#9A5B06]">{mod.metric}</span>
+                  <span className="font-mono text-xs font-bold text-[var(--text-primary)]">{mod.metric}</span>
                 </div>
 
-                <h2 className="mt-3.5 font-display text-xl font-bold tracking-tight text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors">
+                <h2 className="mt-3.5 font-display text-xl font-bold tracking-tight text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-primary)]">
                   {mod.title}
                 </h2>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
+                <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
                   {mod.summary}
                 </p>
               </div>
 
               <div className="mt-6 flex items-center justify-between border-t border-[var(--border-subtle)] pt-4">
-                <span className="font-mono text-[11px] text-[var(--text-muted)]">{mod.metricLabel}</span>
+                <span className="font-mono text-[11px] text-[var(--text-secondary)]">{mod.metricLabel}</span>
                 <Link
                   to={resolveRoute(mod.route)}
                   className="inline-flex items-center gap-1 font-display text-xs font-bold text-[var(--accent-primary)] hover:underline"
@@ -353,3 +353,4 @@ export const WorkPage: React.FC = () => {
     </div>
   );
 };
+

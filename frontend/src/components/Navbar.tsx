@@ -39,18 +39,21 @@ export const AppNavbar: React.FC = () => {
 
   if (isEditorial) {
     return (
-      <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[#F2F4EE]/88 backdrop-blur-md">
+      <header
+        className="sticky top-0 z-40 border-b border-border-subtle backdrop-blur-md"
+        style={{ backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 90%, transparent)' }}
+      >
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-8">
           <Link
             to="/"
             onClick={() => setMobileOpen(false)}
-            className="flex items-center gap-2.5 text-[var(--text-primary)]"
+            className="flex items-center gap-2.5 text-ink"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-white shadow-sm">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-accent-contrast shadow-sm">
               <Sprout className="h-5 w-5" aria-hidden="true" />
             </span>
             <span className="font-display text-lg font-bold tracking-tight">
-              Kanmani <span className="font-kannada text-[var(--accent-primary)]">ಕಣ್ಮಣಿ</span>
+              Kanmani <span className="font-kannada text-accent">ಕಣ್ಮಣಿ</span>
             </span>
           </Link>
 
@@ -65,8 +68,8 @@ export const AppNavbar: React.FC = () => {
                   to={item.path}
                   className={`rounded-full px-4 py-1.5 font-display text-sm font-medium transition-colors ${
                     active
-                      ? 'bg-[var(--text-primary)] text-white'
-                      : 'text-[var(--text-muted)] hover:bg-black/[0.04] hover:text-[var(--text-primary)]'
+                      ? 'bg-ink text-accent-contrast'
+                      : 'text-ink-secondary hover:bg-elevated hover:text-ink'
                   }`}
                 >
                   {item.label}
@@ -78,13 +81,13 @@ export const AppNavbar: React.FC = () => {
           <div className="hidden md:flex items-center gap-2.5">
             <Link
               to={user ? '/predict' : '/login'}
-              className="rounded-full border border-[var(--border-subtle)] bg-white px-4 py-2 font-display text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+              className="rounded-full border border-border-subtle bg-surface px-4 py-2 font-display text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
             >
               Quantum Lab
             </Link>
             <Link
               to={user ? '/kanmani-rover' : '/login'}
-              className="group inline-flex items-center gap-2 rounded-full bg-[var(--accent-primary)] pl-4 pr-2 py-1.5 font-display text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)]"
+              className="group inline-flex items-center gap-2 rounded-full bg-accent pl-4 pr-2 py-1.5 font-display text-xs font-semibold text-accent-contrast transition-colors hover:bg-accent-hover"
             >
               <span>{user ? 'Open 3D Gazebo Twin' : 'Launch Console'}</span>
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/15 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
@@ -98,14 +101,14 @@ export const AppNavbar: React.FC = () => {
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((v) => !v)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white text-[var(--text-primary)] md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-subtle bg-surface text-ink md:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
 
         {mobileOpen && (
-          <div className="border-t border-[var(--border-subtle)] bg-[#F2F4EE] px-4 py-4 md:hidden">
+          <div className="border-t border-border-subtle bg-canvas px-4 py-4 md:hidden">
             <nav className="flex flex-col gap-1.5">
               {EDITORIAL_LINKS.map((item) => {
                 const active = location.pathname === item.path;
@@ -115,9 +118,7 @@ export const AppNavbar: React.FC = () => {
                     to={item.path}
                     onClick={() => setMobileOpen(false)}
                     className={`rounded-xl px-4 py-2.5 font-display text-sm font-semibold ${
-                      active
-                        ? 'bg-[var(--text-primary)] text-white'
-                        : 'text-[var(--text-primary)] hover:bg-black/5'
+                      active ? 'bg-ink text-accent-contrast' : 'text-ink hover:bg-elevated'
                     }`}
                   >
                     {item.label}
@@ -127,7 +128,7 @@ export const AppNavbar: React.FC = () => {
               <Link
                 to={user ? '/kanmani-rover' : '/login'}
                 onClick={() => setMobileOpen(false)}
-                className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 font-display text-sm font-semibold text-white"
+                className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 font-display text-sm font-semibold text-accent-contrast"
               >
                 Open 3D Gazebo Twin <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </Link>
@@ -150,21 +151,24 @@ export const AppNavbar: React.FC = () => {
     <header
       className={`sticky top-0 z-40 border-b backdrop-blur-xl transition-colors ${
         isLight
-          ? 'border-[#D5DDD0] bg-[#F2F4EE]/92 text-[#0F2419]'
-          : 'border-white/10 bg-[#0A100C]/88 text-white'
+          ? 'border-border-subtle bg-canvas text-ink'
+          : 'border-specimen-border bg-specimen-bg text-specimen-text'
       }`}
     >
       <div className="mx-auto flex max-w-[1620px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-5">
           <Link to="/" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#136F3A] text-white shadow">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-accent-contrast shadow">
               <Sprout className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="leading-tight">
               <div className="font-display text-base font-bold tracking-tight">
-                Kanmani <span className={`font-kannada ${isLight ? 'text-[#136F3A]' : 'text-lime-400'}`}>ಕಣ್ಮಣಿ</span>
+                Kanmani{' '}
+                <span className={`font-kannada ${isLight ? 'text-accent' : 'text-specimen-accent'}`}>
+                  ಕಣ್ಮಣಿ
+                </span>
               </div>
-              <div className={`text-[10px] ${isLight ? 'text-[#43584B]' : 'text-white/55'}`}>
+              <div className={`text-[10px] ${isLight ? 'text-ink-secondary' : 'text-specimen-muted'}`}>
                 Quantum Robotics Console
               </div>
             </div>
@@ -181,11 +185,11 @@ export const AppNavbar: React.FC = () => {
                   className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                     active
                       ? isLight
-                        ? 'bg-[#0F2419] text-white'
-                        : 'bg-lime-400/15 text-lime-300 border border-lime-400/30'
+                        ? 'bg-ink text-accent-contrast'
+                        : 'border border-specimen-accent/40 bg-specimen-elevated text-specimen-accent'
                       : isLight
-                        ? 'text-[#43584B] hover:bg-black/5'
-                        : 'text-white/70 hover:bg-white/5 hover:text-white'
+                        ? 'text-ink-secondary hover:bg-elevated'
+                        : 'text-specimen-muted hover:bg-specimen-elevated hover:text-specimen-text'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -208,18 +212,18 @@ export const AppNavbar: React.FC = () => {
 
         <div className="flex items-center gap-2">
           <span
-            className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] font-medium border ${
+            className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium ${
               apiOnline
                 ? isLight
-                  ? 'border-emerald-700/30 bg-emerald-50 text-emerald-900'
-                  : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                  ? 'border-status-success/35 bg-surface text-status-success'
+                  : 'border-specimen-accent/35 bg-specimen-elevated text-specimen-accent'
                 : isLight
-                  ? 'border-amber-700/30 bg-amber-50 text-amber-900'
-                  : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                  ? 'border-status-warning/35 bg-surface text-status-warning'
+                  : 'border-specimen-highlight/40 bg-specimen-elevated text-specimen-highlight'
             }`}
           >
             <span
-              className={`h-1.5 w-1.5 rounded-full ${apiOnline ? 'bg-emerald-500' : 'bg-amber-500'}`}
+              className={`h-1.5 w-1.5 rounded-full ${apiOnline ? 'bg-status-success' : 'bg-status-warning'}`}
               aria-hidden="true"
             />
             {apiOnline ? 'Live QML API' : 'Offline Mode'}
@@ -228,11 +232,7 @@ export const AppNavbar: React.FC = () => {
           <button
             type="button"
             onClick={() => openDrawer('disease')}
-            className={`hidden md:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-              isLight
-                ? 'bg-[#136F3A] text-white hover:bg-[#0E582D]'
-                : 'bg-lime-400 text-[#0A100C] hover:bg-lime-300'
-            }`}
+            className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-accent-contrast transition-colors hover:bg-accent-hover"
           >
             <Atom className="h-3.5 w-3.5" aria-hidden="true" />
             Quantum Scan
@@ -244,11 +244,11 @@ export const AppNavbar: React.FC = () => {
             onClick={toggleTheme}
             className={`inline-flex items-center justify-center rounded-full border p-2 text-xs font-medium transition-colors ${
               isLight
-                ? 'border-[#D5DDD0] bg-white text-[#0F2419] hover:bg-[#E7ECE2]'
-                : 'border-white/15 bg-white/5 text-white/85 hover:bg-white/10'
+                ? 'border-border-subtle bg-surface text-ink hover:bg-elevated'
+                : 'border-specimen-border bg-specimen-elevated text-specimen-text hover:border-specimen-accent/50'
             }`}
           >
-            {isLight ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5 text-amber-300" />}
+            {isLight ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5 text-specimen-highlight" />}
           </button>
 
           {user ? (
@@ -261,8 +261,8 @@ export const AppNavbar: React.FC = () => {
               title={`Signed in as ${user.email} — sign out`}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${
                 isLight
-                  ? 'border-[#D5DDD0] bg-white text-[#0F2419]'
-                  : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+                  ? 'border-border-subtle bg-surface text-ink'
+                  : 'border-specimen-border bg-specimen-elevated text-specimen-text'
               }`}
             >
               <span className="hidden sm:inline max-w-[110px] truncate">{user.name}</span>
@@ -271,7 +271,7 @@ export const AppNavbar: React.FC = () => {
           ) : (
             <Link
               to="/login"
-              className="inline-flex items-center gap-1 rounded-full bg-[#136F3A] px-3 py-1.5 text-xs font-bold text-white"
+              className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-accent-contrast"
             >
               <LogIn className="h-3.5 w-3.5" aria-hidden="true" /> Sign In
             </Link>
@@ -280,7 +280,7 @@ export const AppNavbar: React.FC = () => {
       </div>
 
       {/* Compact mobile console nav */}
-      <div className="flex xl:hidden items-center justify-around overflow-x-auto border-t border-white/10 px-2 py-1.5 text-[11px]">
+      <div className="flex xl:hidden items-center justify-around overflow-x-auto border-t border-specimen-border px-2 py-1.5 text-[11px]">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = location.pathname === item.path;
@@ -291,8 +291,8 @@ export const AppNavbar: React.FC = () => {
               className={`flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 font-medium ${
                 active
                   ? isLight
-                    ? 'bg-[#0F2419] text-white'
-                    : 'bg-lime-400/20 text-lime-300'
+                    ? 'bg-ink text-accent-contrast'
+                    : 'bg-specimen-elevated text-specimen-accent'
                   : 'opacity-75'
               }`}
             >
