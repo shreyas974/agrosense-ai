@@ -1,1 +1,167 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgroSense · Live Gazebo Operations</title><style>body{background:#eef3ed;color:#233d30;font:16px system-ui;margin:0;padding:32px;max-width:1200px;margin:auto}h1{font-size:30px}button{padding:13px 20px;border:0;border-radius:5px;background:#286247;color:white;font:inherit;cursor:pointer;margin-right:10px}button:disabled{opacity:.5}#stop{background:#963d32}.layout{display:grid;grid-template-columns:1.3fr 1fr;gap:24px;margin-top:24px}.panel{background:white;padding:24px;border-radius:10px}#phase{font-size:22px;font-weight:600;margin:16px 0}small{color:#57685f}svg{width:100%;background:#d9e1d1;border-radius:8px}pre{white-space:pre-wrap;font:13px/1.8 system-ui;max-height:300px;overflow:auto}.bar{height:12px;background:#e3eadf;margin:10px 0 18px}.bar div{height:100%;background:#639266}#scores{line-height:2}@media(max-width:750px){.layout{grid-template-columns:1fr}body{padding:16px}}</style><h1>AgroSense · Live Gazebo Operations</h1><p>Physical four-wheel rover simulation · Gazebo Harmonic</p><small id="connection">Connecting to rover feedback…</small><div id="phase" role="status">Waiting for Gazebo</div><button id="start">Start automatic mission</button><button id="stop">Emergency stop</button><p id="error" role="alert"></p><div class="layout"><section class="panel"><h2>Live rover position</h2><svg viewBox="-15 -10 30 20" role="img" aria-label="Live rover and field positions"><rect x="-13" y="-3.5" width="6" height="7" fill="#b5c3ba"/><rect x="-12.5" y="-3" width="3" height="2" fill="#58836a"/><text x="-12.3" y="0" font-size=".6" fill="#233d30">CAMP</text><g id="plants"></g><path d="M -9 0 L -6 0 L -6 -6.4 L -3 -6.4" fill="none" stroke="#b69742" stroke-width=".09" stroke-dasharray=".3 .2"/><g id="rover"><rect x="-.55" y="-.4" width="1.1" height=".8" rx=".1" fill="#f9fcf4" stroke="#244c35" stroke-width=".08"/><path d="M .2 -.2 L .5 0 L .2 .2" fill="none" stroke="#244c35" stroke-width=".1"/></g></svg><p id="pose"></p><small>Position comes from Gazebo pose feedback, not a webpage animation.</small></section><section class="panel"><h2>Operations</h2><div id="scores">Predictions appear after the rover returns to camp.</div><p>Camp preparation <span id="batch"></span></p><div class="bar"><div id="batchbar"></div></div><p>Plant treatment <span id="dose"></span></p><div class="bar"><div id="dosebar"></div></div><pre id="events"></pre></section></div><p><strong>Research limits:</strong> classifiers use synthetic optical features, not camera disease recognition. SIM-A is a fictional inert formula. Mixing and dispensing are timed logical actuators; wheel motion and contact are simulated by Gazebo. No real medicine is specified.</p><script>const $=id=>document.getElementById(id);for(let r=0;r<4;r++)for(let c=0;c<6;c++){$('plants').innerHTML+=`<circle cx="${-3+c*2}" cy="${-5+r*3.2}" r=".3" fill="${r===0&&c===0?'#b39a47':'#4d8156'}"/>`;}async function command(name){const r=await fetch('/'+name,{method:'POST'});$('error').textContent=r.ok?'':await r.text();} $('start').onclick=()=>command('start');$('stop').onclick=()=>command('stop');async function poll(){try{const s=await(await fetch('/status')).json();$('connection').textContent=s.connected?'Connected · live Gazebo pose feedback':'Waiting for Gazebo pose feedback';$('phase').textContent=s.phase;$('rover').setAttribute('transform',`translate(${s.x},${s.y}) rotate(${s.yaw*180/Math.PI})`);$('pose').textContent=`X ${s.x.toFixed(2)} m · Y ${s.y.toFixed(2)} m · Heading ${(s.yaw*180/Math.PI).toFixed(0)}°`;$('start').disabled=s.running||!s.connected;for(const k of ['batch','dose']){$(k).textContent=s[k].toFixed(0)+'%';$(k+'bar').style.width=s[k]+'%';}$('events').textContent=s.events.slice(-8).map(e=>e.time+'  '+e.message).join('\n');if(s.result)$('scores').textContent=`Disease scores (uncalibrated)\nClassical: ${s.result.classical.toFixed(3)} · Quantum: ${s.result.quantum.toFixed(3)}`;}catch{$('connection').textContent='Controller disconnected';}setTimeout(poll,250)}poll();</script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgroSense · Live Gazebo Operations &amp; Kanmani (ಕಣ್ಮಣಿ)</title>
+<style>
+body{background:#eef3ed;color:#233d30;font:16px system-ui;margin:0;padding:32px;max-width:1200px;margin:auto}
+h1{font-size:30px;margin-bottom:6px}
+button,select{padding:11px 16px;border:1px solid #c9d5c8;border-radius:6px;font:inherit}
+button{border:0;background:#286247;color:#fff;cursor:pointer;margin-right:8px}
+button.secondary{background:#fff;color:#233d30;border:1px solid #c9d5c8}
+button:disabled{opacity:.5;cursor:not-allowed}
+#stop{background:#963d32}
+.controls-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+.layout{display:grid;grid-template-columns:1.3fr 1fr;gap:24px;margin-top:20px}
+.panel{background:#fff;padding:24px;border-radius:10px;border:1px solid #dce3dc}
+#phase{font-size:20px;font-weight:600;margin:14px 0}
+small{color:#57685f}
+svg{width:100%;background:#d9e1d1;border-radius:8px}
+pre{white-space:pre-wrap;font:13px/1.7 system-ui;max-height:240px;overflow:auto}
+.bar{height:12px;background:#e3eadf;margin:8px 0 16px;border-radius:4px;overflow:hidden}
+.bar div{height:100%;background:#639266}
+#scores{line-height:1.8}
+.kanmani-box{margin-top:16px;padding:14px;background:#f4f7f2;border:1px solid #d5e0d4;border-radius:8px}
+.kanmani-json{margin-top:8px;background:#1f302a;color:#e7f3e8;padding:10px;border-radius:6px;font:12px/1.5 ui-monospace,monospace;word-break:break-word}
+@media(max-width:780px){.layout{grid-template-columns:1fr}body{padding:16px}}
+</style>
+</head>
+<body>
+<h1>AgroSense · Live Gazebo Operations · Kanmani (ಕಣ್ಮಣಿ)</h1>
+<p>Gazebo Harmonic · Physical rover · Twin 4-DOF articulated arms · 360° LiDAR A* replanning</p>
+<small id="connection">Connecting to rover feedback…</small>
+<div id="phase" role="status">Waiting for Gazebo</div>
+
+<div class="controls-bar">
+  <button id="start">Start automatic mission</button>
+  <button id="stop">Emergency stop</button>
+  <select id="lang" aria-label="Kanmani language">
+    <option value="en">English (en)</option>
+    <option value="kn">ಕನ್ನಡ (kn)</option>
+    <option value="both">Bilingual (en + kn)</option>
+  </select>
+  <select id="voice" aria-label="Kanmani voice persona">
+    <option value="FEMALE">[VOICE: FEMALE] Kanmani</option>
+    <option value="MALE">[VOICE: MALE] Field Operator</option>
+  </select>
+  <button id="speak" class="secondary">Speak status</button>
+</div>
+<p id="error" role="alert"></p>
+
+<div class="layout">
+  <section class="panel">
+    <h2>LiDAR navigation map</h2>
+    <svg viewBox="-15 -10 30 20" role="img" aria-label="Live rover and field positions">
+      <rect x="-13" y="-3.5" width="6" height="7" fill="#b5c3ba"/>
+      <rect x="-12.5" y="-3" width="3" height="2" fill="#58836a"/>
+      <text x="-12.3" y="0" font-size=".6" fill="#233d30">CAMP</text>
+      <g id="plants"></g>
+      <g id="lidar"></g>
+      <polyline id="planned" fill="none" stroke="#e18f26" stroke-width=".12"/>
+      <path d="M -9 0 L -6 0 L -6 -6.4 L -3 -6.4" fill="none" stroke="#b69742" stroke-width=".09" stroke-dasharray=".3 .2"/>
+      <g id="rover">
+        <rect x="-.55" y="-.4" width="1.1" height=".8" rx=".1" fill="#f9fcf4" stroke="#244c35" stroke-width=".08"/>
+        <path d="M .2 -.2 L .5 0 L .2 .2" fill="none" stroke="#244c35" stroke-width=".1"/>
+      </g>
+    </svg>
+    <p id="pose"></p>
+    <small>Position comes from Gazebo reference pose feedback (not SLAM), not webpage animation.</small>
+
+    <div class="kanmani-box">
+      <strong>Kanmani (ಕಣ್ಮಣಿ) Commander Output</strong>
+      <pre id="kanmaniText" aria-live="polite">Awaiting Gazebo telemetry…</pre>
+      <div class="kanmani-json" id="kanmaniJson">{}</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Operations</h2>
+    <p id="navigation"></p>
+    <p id="arms"></p>
+    <pre id="joints"></pre>
+    <div id="scores">Predictions appear after the rover returns to camp.</div>
+    <p>Camp preparation (SIMULATED) <span id="batch"></span></p>
+    <div class="bar"><div id="batchbar"></div></div>
+    <p>Plant treatment (SIMULATED) <span id="dose"></span></p>
+    <div class="bar"><div id="dosebar"></div></div>
+    <pre id="events"></pre>
+  </section>
+</div>
+
+<p><strong>Research limits:</strong> Gazebo controller uses synthetic optical features unless paired with the FastAPI PlantVillage service. SIM-A is a fictional inert formula. Wheel contact and eight arm joints use Gazebo physics. Material mixing and dispensing remain logical simulations. Navigation uses a prior farm map, live LiDAR obstacle replanning, and Gazebo reference pose (not SLAM). No real chemical medicine is specified.</p>
+
+<script>
+const $ = id => document.getElementById(id);
+let latestState = null;
+for (let r = 0; r < 4; r++) {
+  for (let c = 0; c < 6; c++) {
+    $('plants').innerHTML += `<circle cx="${-3 + c * 2}" cy="${-5 + r * 3.2}" r=".3" fill="${r === 0 && c === 0 ? '#b39a47' : '#4d8156'}"/>`;
+  }
+}
+
+async function command(name) {
+  const r = await fetch('/' + name, { method: 'POST' });
+  $('error').textContent = r.ok ? '' : await r.text();
+}
+$('start').onclick = () => command('start');
+$('stop').onclick = () => command('stop');
+
+function buildKanmani(s) {
+  const lang = $('lang').value;
+  const voice = $('voice').value;
+  const k = s.kanmani || { state: 'MISSION_COMPLETE', disease: '[AWAITING_TELEMETRY]', action: 'STANDBY_AT_CAMP' };
+  const cScore = s.result ? `${(s.result.classical * 100).toFixed(1)}%` : '[AWAITING_TELEMETRY]';
+  const qScore = s.result ? `${(s.result.quantum * 100).toFixed(1)}%` : '[AWAITING_TELEMETRY]';
+  const en = `${k.state}. Target ${s.target} at X ${s.x.toFixed(2)} m, Y ${s.y.toFixed(2)} m. Phase: ${s.phase}. Classical ${cScore}, Quantum ${qScore}. Simulated batch ${s.batch.toFixed(0)}%, dose ${s.dose.toFixed(0)}%.`;
+  const kn = `ಕಣ್ಮಣಿ ವರದಿ: ಸಸ್ಯ ${s.target}, ಸ್ಥಾನ X ${s.x.toFixed(2)} ಮೀ, Y ${s.y.toFixed(2)} ಮೀ. ಹಂತ ${k.state}. ಕ್ಲಾಸಿಕಲ್ ${cScore}, ಕ್ವಾಂಟಮ್ ${qScore}. ಸಿಮ್ಯುಲೇಟೆಡ್ ತಯಾರಿಕೆ ${s.batch.toFixed(0)}%, ಸಿಂಪಡಣೆ ${s.dose.toFixed(0)}%.`;
+  const text = lang === 'en' ? en : lang === 'kn' ? kn : `${en}\n\n[ಕನ್ನಡ]\n${kn}`;
+  const spoken = (lang === 'en' ? en : kn).replace(/[`*_#|]/g, ' ');
+  const jsonBlock = { state: k.state, voice, lang: lang === 'kn' ? 'kn' : 'en', disease: k.disease, action: k.action };
+  return { text, spoken, spokenLang: lang === 'en' ? 'en-IN' : 'kn-IN', voice, jsonBlock };
+}
+
+$('speak').onclick = () => {
+  if (!latestState || !('speechSynthesis' in window)) return;
+  const report = buildKanmani(latestState);
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(report.spoken);
+  u.lang = report.spokenLang;
+  u.pitch = report.voice === 'FEMALE' ? 1.12 : 0.85;
+  window.speechSynthesis.speak(u);
+};
+
+async function poll() {
+  try {
+    const s = await (await fetch('/status')).json();
+    latestState = s;
+    $('connection').textContent = s.connected ? 'Connected · live Gazebo pose feedback' : 'Waiting for Gazebo pose feedback';
+    $('phase').textContent = s.phase;
+    $('rover').setAttribute('transform', `translate(${s.x},${s.y}) rotate(${s.yaw * 180 / Math.PI})`);
+    $('pose').textContent = `X ${s.x.toFixed(2)} m · Y ${s.y.toFixed(2)} m · Heading ${(s.yaw * 180 / Math.PI).toFixed(0)}°`;
+    $('start').disabled = s.running || !s.connected;
+    $('navigation').textContent = `LiDAR scans: ${s.scanCount || 0} · Replans: ${s.replans || 0} · Forward clearance: ${(s.frontClearance || 0).toFixed(2)} m`;
+    $('arms').textContent = 'Dual arms: ' + (s.arms || 'Waiting');
+    $('joints').textContent = Object.entries(s.joints || {}).map(([k, v]) => k.replace('_joint', '') + ': ' + (v * 180 / Math.PI).toFixed(1) + '°').join(' · ');
+    $('lidar').innerHTML = (s.lidar || []).map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".06" fill="#229d9e"/>`).join('');
+    $('planned').setAttribute('points', (s.plannedPath || []).map(p => p.join(',')).join(' '));
+    for (const k of ['batch', 'dose']) {
+      $(k).textContent = s[k].toFixed(0) + '%';
+      $(k + 'bar').style.width = s[k] + '%';
+    }
+    $('events').textContent = s.events.slice(-8).map(e => e.time + '  ' + e.message).join('\n');
+    if (s.result) {
+      $('scores').textContent = `Disease scores (uncalibrated)\nClassical: ${s.result.classical.toFixed(3)} · Quantum: ${s.result.quantum.toFixed(3)}`;
+    }
+    const report = buildKanmani(s);
+    $('kanmaniText').textContent = report.text;
+    $('kanmaniJson').textContent = JSON.stringify(report.jsonBlock);
+  } catch {
+    $('connection').textContent = 'Controller disconnected';
+  }
+  setTimeout(poll, 250);
+}
+poll();
+</script>
+</body>
+</html>

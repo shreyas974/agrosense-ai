@@ -1,0 +1,251 @@
+{
+  "schemaVersion": "1.0",
+  "evaluatedAtUtc": "2026-12-03T13:17:16.213608+00:00",
+  "device": "cpu",
+  "dataset": {
+    "name": "PlantVillage Tomato (4-class color subset)",
+    "sourceRepository": "https://github.com/spMohanty/PlantVillage-Dataset",
+    "commitSha": "7f7ecc7e1eaca78107e3affe7cb5abd9427e139a",
+    "license": "CC0 / Public academic benchmark (Hughes & Salathe, 2015; spMohanty/PlantVillage-Dataset)",
+    "nearDuplicatesRemoved": 1,
+    "totals": {
+      "train": 391,
+      "val": 84,
+      "test": 84
+    },
+    "splitCounts": {
+      "train": {
+        "tomato_bacterial_spot": 97,
+        "tomato_early_blight": 98,
+        "tomato_healthy": 98,
+        "tomato_late_blight": 98
+      },
+      "val": {
+        "tomato_bacterial_spot": 21,
+        "tomato_early_blight": 21,
+        "tomato_healthy": 21,
+        "tomato_late_blight": 21
+      },
+      "test": {
+        "tomato_bacterial_spot": 21,
+        "tomato_early_blight": 21,
+        "tomato_healthy": 21,
+        "tomato_late_blight": 21
+      }
+    },
+    "classes": [
+      "tomato_bacterial_spot",
+      "tomato_early_blight",
+      "tomato_healthy",
+      "tomato_late_blight"
+    ]
+  },
+  "embeddingExtraction": {
+    "backbone": "ResNet18 (frozen ImageNet weights, 512-d)",
+    "elapsedSeconds": 10.141,
+    "pca4ExplainedVarianceRatio": [
+      0.0922,
+      0.0724,
+      0.0489,
+      0.0358
+    ],
+    "pca4CumulativeVariance": 0.2493
+  },
+  "classicalFullCnn": {
+    "modelVersion": "classical-resnet18-lr-v1",
+    "architecture": "Frozen ResNet18 (512-d) + Train-fitted StandardScaler + LogisticRegression",
+    "selectedC": 0.5,
+    "seed": 42,
+    "trainingSeconds": 0.0891,
+    "validationMacroF1": 0.9398,
+    "test": {
+      "accuracy": 0.869,
+      "macroF1": 0.868,
+      "perClass": {
+        "tomato_bacterial_spot": {
+          "precision": 0.7826,
+          "recall": 0.8571,
+          "f1": 0.8182,
+          "support": 21
+        },
+        "tomato_early_blight": {
+          "precision": 0.8333,
+          "recall": 0.7143,
+          "f1": 0.7692,
+          "support": 21
+        },
+        "tomato_healthy": {
+          "precision": 1.0,
+          "recall": 0.9524,
+          "f1": 0.9756,
+          "support": 21
+        },
+        "tomato_late_blight": {
+          "precision": 0.8696,
+          "recall": 0.9524,
+          "f1": 0.9091,
+          "support": 21
+        }
+      },
+      "confusionMatrix": [
+        [
+          18,
+          1,
+          0,
+          2
+        ],
+        [
+          5,
+          15,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          20,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          20
+        ]
+      ],
+      "testSamples": 84
+    },
+    "inferenceLatency": {
+      "meanMs": 27.64,
+      "p95Ms": 27.01,
+      "samplesTimed": 25
+    },
+    "scoreCalibration": "uncalibrated_softmax_probabilities"
+  },
+  "classicalPca4Logistic": {
+    "modelVersion": "classical-pca4-lr-v1",
+    "architecture": "Frozen ResNet18 -> PCA(4) + LogisticRegression",
+    "seed": 42,
+    "trainingSeconds": 0.1099,
+    "test": {
+      "accuracy": 0.6905,
+      "macroF1": 0.6897,
+      "perClass": {
+        "tomato_bacterial_spot": {
+          "precision": 0.7222,
+          "recall": 0.619,
+          "f1": 0.6667,
+          "support": 21
+        },
+        "tomato_early_blight": {
+          "precision": 0.52,
+          "recall": 0.619,
+          "f1": 0.5652,
+          "support": 21
+        },
+        "tomato_healthy": {
+          "precision": 0.9545,
+          "recall": 1.0,
+          "f1": 0.9767,
+          "support": 21
+        },
+        "tomato_late_blight": {
+          "precision": 0.5789,
+          "recall": 0.5238,
+          "f1": 0.55,
+          "support": 21
+        }
+      },
+      "confusionMatrix": [
+        [
+          13,
+          2,
+          0,
+          6
+        ],
+        [
+          5,
+          13,
+          1,
+          2
+        ],
+        [
+          0,
+          0,
+          21,
+          0
+        ],
+        [
+          0,
+          10,
+          0,
+          11
+        ]
+      ],
+      "testSamples": 84
+    }
+  },
+  "classicalPca4Mlp": {
+    "modelVersion": "classical-pca4-mlp-v1",
+    "architecture": "Frozen ResNet18 -> PCA(4) + MLP(16, 8)",
+    "seed": 42,
+    "trainingSeconds": 0.3204,
+    "test": {
+      "accuracy": 0.6786,
+      "macroF1": 0.6769,
+      "perClass": {
+        "tomato_bacterial_spot": {
+          "precision": 0.6364,
+          "recall": 0.6667,
+          "f1": 0.6512,
+          "support": 21
+        },
+        "tomato_early_blight": {
+          "precision": 0.4762,
+          "recall": 0.4762,
+          "f1": 0.4762,
+          "support": 21
+        },
+        "tomato_healthy": {
+          "precision": 0.9091,
+          "recall": 0.9524,
+          "f1": 0.9302,
+          "support": 21
+        },
+        "tomato_late_blight": {
+          "precision": 0.6842,
+          "recall": 0.619,
+          "f1": 0.65,
+          "support": 21
+        }
+      },
+      "confusionMatrix": [
+        [
+          14,
+          4,
+          0,
+          3
+        ],
+        [
+          7,
+          10,
+          1,
+          3
+        ],
+        [
+          1,
+          0,
+          20,
+          0
+        ],
+        [
+          0,
+          7,
+          1,
+          13
+        ]
+      ],
+      "testSamples": 84
+    }
+  }
+}

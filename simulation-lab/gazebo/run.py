@@ -3,7 +3,7 @@ import os,subprocess,sys,time,webbrowser
 from pathlib import Path
 root=Path(__file__).resolve().parent
 env=os.environ.copy();env.update(GZ_IP='127.0.0.1',GZ_PARTITION='agrosense_local')
-subprocess.run([sys.executable,str(root/'generate_world.py')],check=True)
+subprocess.run([sys.executable,str(root/'upgrade_world.py')],check=True)
 children=[]
 try:
  children.append(subprocess.Popen(['gz','sim','-s','-r',str(root/'farmland.sdf')],env=env))

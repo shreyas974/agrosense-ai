@@ -1,53 +1,64 @@
-# AgroSense simulation lab — Shreyas
+# AgroSense Simulation Lab — Shreyas
 
-Two supported local modes are included. Neither uses real chemicals or diagnoses real crop images.
+Two supported local simulation modes plus a standalone Python FastAPI inference & **Kanmani (ಕಣ್ಮಣಿ)** bilingual voice pipeline. Neither mode applies real agricultural chemicals or prescribes clinical/agronomic dosages.
 
-## Gazebo live physics (Ubuntu)
+## 1. Python FastAPI Inference + Real PlantVillage Pipeline
 
-Requirements already found on Shreyas's computer: Gazebo Harmonic 8.15, Python 3, gz.transport13, gz.msgs10, NumPy. Start from this directory:
+From the repository root:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r services/inference/requirements.txt
+
+# Prepare deduplicated real PlantVillage Tomato dataset (stored in gitignored datasets/)
+.venv/bin/python research/prepare_plantvillage.py --per-class 140
+
+# Train Classical ResNet18 + PCA(4) baselines and 4-qubit PennyLane VQC (stored in gitignored checkpoints/)
+.venv/bin/python research/classical/train_classical.py
+.venv/bin/python research/quantum/train_quantum.py
+
+# Start live inference & Kanmani service on 127.0.0.1:8000
+.venv/bin/python -m uvicorn app.main:app --app-dir services/inference --host 127.0.0.1 --port 8000
+```
+
+See [research/MODEL_CARD.md](../research/MODEL_CARD.md) and [services/inference/README.md](../services/inference/README.md) for measured held-out test metrics, confusion matrices, circuit specs, and API error contracts.
+
+## 2. Portable Browser 3D Simulation + Kanmani Voice UI (Ubuntu / Windows)
+
+```bash
+cd simulation-lab
+npm ci
+npm run dev
+```
+
+Open `http://localhost:3000`:
+- **Live vs. Fixture Mode:** Automatically checks `http://127.0.0.1:8000/health`. When FastAPI is running, you can select unlabeled held-out PlantVillage test samples (`PV-TOM-*`) or upload a leaf JPEG to run live ResNet18 vs. 4-qubit PennyLane VQC inference. When offline, the UI visibly labels **Fixture mode** using the synthetic 4-feature models in `src/simulation/models.json`.
+- **Kanmani (ಕಣ್ಮಣಿ) Commander:** Switch between `English (en)`, `ಕನ್ನಡ (kn)`, and `Bilingual (en + kn)` plus `[VOICE: FEMALE]` (Kanmani) and `[VOICE: MALE]` (Field Operator). Uses browser Web Speech API with automatic text fallback, strict `[AWAITING_TELEMETRY]` grounding, and structured JSON state output (`{"state","voice","lang","disease","action"}`).
+- **Stage 4 Safety Gate:** Explicit operator confirmation at Base Camp is enabled by default before preparing any **SIMULATED** inert virtual formulation (`SIM-A` / `SIM-B` / `SIM-C`) and redeploying to the target plant.
+
+## 3. Gazebo Harmonic Live Physics (Ubuntu)
+
+Requirements on Ubuntu: Gazebo Harmonic 8.15, Python 3, `gz.transport13`, `gz.msgs10`, NumPy, Pillow. Start from `simulation-lab/`:
 
 ```bash
 python3 gazebo/run.py
 ```
 
-Do not run a second copy while the current server/controller is running. The launcher opens Gazebo and http://localhost:8765. Press **Start automatic mission**. A fixed T-01 mission drives through crop aisles, collects synthetic optical observations, returns to camp, evaluates classical and quantum models, prepares SIM-A, returns to the same plant, dispenses, then parks at camp. Emergency stop disables drive commands; restarting after a mid-field stop requires resetting the simulator to camp.
+`run.py` regenerates `gazebo/farmland.sdf` using `gazebo/upgrade_world.py` (portable relative asset URIs `assets/soil.png` and `assets/leaf.obj`, curved leaf meshes, irrigation lines, fences, camp workbench, unlisted `unexpected_field_crate` obstacle at `(-6, -3.0)`, 360° `gpu_lidar`, and dual 4-DOF articulated arms with 8 revolute joints), launches `gz sim -s` + `gz sim -g`, and starts `gazebo/controller.py` on `http://127.0.0.1:8765`.
 
-Four cylinder wheels have physical revolute joints, collision geometry, inertial properties and a skid-steer DiffDrive controller. Navigation uses live Gazebo model pose feedback (perfect simulated localization, not GPS/SLAM). Targets are known waypoints, not dynamically planned obstacle avoidance. Motion halts on missing pose feedback or waypoint timeout. Separate `gz sim -s` and `gz sim -g` launches avoid startup discovery problems; all components use `GZ_IP=127.0.0.1` and `GZ_PARTITION=agrosense_local`.
+- **Navigation:** `gazebo/navigation.py` runs 2D A* occupancy planning combining known crop keep-outs with live LiDAR endpoints, replanning around the unlisted crate obstacle and halting on stale LiDAR, lost pose feedback, or unreachable goals. Localization uses Gazebo reference pose feedback (not SLAM).
+- **Kanmani Dashboard:** `gazebo/dashboard.html` displays the live LiDAR point cloud, planned A* path, dual-arm joint angles, Classical vs. Quantum scores, bilingual EN/KN Kanmani status with Female/Male TTS, and the structured JSON state block.
 
-The operations dashboard shows the actual rover pose, operation, both model scores, preparation and dispensing progress. `gazebo/last-run.json` records the final run. Camera image processing, chemical fluid dynamics, manipulator mixing, and plant recovery are not implemented. Scanning uses fixture optical features; mixing/dispensing are timed logical actuators.
-
-## Portable browser simulation (Ubuntu / Windows)
-
-```bash
-npm ci
-npm run dev
-```
-
-Open http://localhost:3000. Select a plant and decision model; start the mission. Pause, emergency stop, reset, time scaling, both model scores and JSON export are available. The browser engine uses kinematic motion, not Gazebo physics. These modes share model parameters and mission intent, but do not claim identical physical behavior. The Gazebo live dashboard reads physical poses; the standalone 3D website currently runs its own independent simulation.
-
-The Next.js app is deliberately isolated in `simulation-lab/` to avoid taking over Jeeva/Laxmi's app root. Laxmi can import the simulation components into her Next.js application. Jeeva can consume `/status` from a local bridge. A deployed website cannot connect to this machine's localhost; hosting Gazebo requires a separate secured backend, not Vercel Functions.
-
-## Models and evidence
-
-`research/train.py` trains logistic regression and a 4-qubit, two-layer variational circuit with a classical linear readout. The circuit uses RY encoding, trainable RY gates, CNOT chains and Z expectations. A statevector simulation executes on classical hardware. Browser and Python implementations use `src/simulation/models.json`.
-
-The dataset has 320 synthetic feature vectors, fixed seed 42, with 220 training, 50 reserved validation and 50 held-out test samples. Validation is reserved, not used for model selection in this first experiment. Input features are spot coverage, yellowing, texture damage and greenness. The task is binary synthetic disease-like versus healthy-like classification. Metrics do not establish real crop accuracy or quantum advantage. The treatment gate uses a selected model score of at least 0.65; scores are uncalibrated and that threshold is a demonstration policy.
-
-To reproduce training with Python NumPy and SciPy:
+## Verification Commands
 
 ```bash
-python3 research/train.py
+# Browser simulation typecheck, unit tests, and production build
+cd simulation-lab && npm run typecheck && npm test && npm run build
+
+# Gazebo world SDF validation and A* planner unit tests
+gz sdf -k simulation-lab/gazebo/farmland.sdf
+.venv/bin/pytest -v simulation-lab/tests/test_navigation.py
+
+# FastAPI inference & Kanmani unit + live trained-checkpoint integration tests
+PYTHONPATH=services/inference .venv/bin/pytest -v services/inference/tests/
 ```
-
-SIM-A is 80 virtual carrier units plus 20 inert marker units. These are fictional units without agricultural dosage meaning. No disease-specific medicine formulation has been validated.
-
-## Checks
-
-```bash
-npm test
-npm run typecheck
-npm run build
-gz sdf -k gazebo/farmland.sdf
-```
-
-Source references: https://gazebosim.org/api/transport/13/python.html and https://gazebosim.org/api/sim/8/classgz_1_1sim_1_1systems_1_1DiffDrive.html

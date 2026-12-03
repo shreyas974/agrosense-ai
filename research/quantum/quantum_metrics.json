@@ -1,0 +1,294 @@
+{
+  "schemaVersion": "1.0",
+  "evaluatedAtUtc": "2026-12-03T13:18:50.230946+00:00",
+  "modelVersion": "quantum-vqc-4q-pennylane-v1",
+  "trainingConfig": {
+    "optimizer": "Adam",
+    "lr": 0.05,
+    "weightDecay": 0.0001,
+    "epochs": 40,
+    "batchSize": 32,
+    "seeds": [
+      42,
+      101,
+      2026
+    ],
+    "selectionCriterion": "validation_macro_f1",
+    "sampleBudget": 391
+  },
+  "circuitSpecs": {
+    "backend": "pennylane.default.qubit (classical statevector simulator)",
+    "pennylaneVersion": "0.42.3",
+    "nQubits": 4,
+    "nLayers": 3,
+    "encoding": "AngleEmbedding(rotation=Y) on train-fitted PCA(4) scaled to [0, pi]",
+    "ansatz": "Per-layer RY + RZ on each qubit followed by cyclic CNOT ring",
+    "measurement": "4x PauliZ expectation values -> linear readout",
+    "circuitDepth": 19,
+    "numGates": 37,
+    "trainableQuantumParams": 24,
+    "trainableReadoutParams": 20
+  },
+  "seedRuns": [
+    {
+      "seed": 42,
+      "trainingSeconds": 11.018,
+      "validationAccuracy": 0.8095,
+      "validationMacroF1": 0.8085,
+      "test": {
+        "accuracy": 0.7024,
+        "macroF1": 0.706,
+        "perClass": {
+          "tomato_bacterial_spot": {
+            "precision": 0.7,
+            "recall": 0.6667,
+            "f1": 0.6829,
+            "support": 21
+          },
+          "tomato_early_blight": {
+            "precision": 0.4828,
+            "recall": 0.6667,
+            "f1": 0.56,
+            "support": 21
+          },
+          "tomato_healthy": {
+            "precision": 0.9524,
+            "recall": 0.9524,
+            "f1": 0.9524,
+            "support": 21
+          },
+          "tomato_late_blight": {
+            "precision": 0.7857,
+            "recall": 0.5238,
+            "f1": 0.6286,
+            "support": 21
+          }
+        },
+        "confusionMatrix": [
+          [
+            14,
+            4,
+            0,
+            3
+          ],
+          [
+            6,
+            14,
+            1,
+            0
+          ],
+          [
+            0,
+            1,
+            20,
+            0
+          ],
+          [
+            0,
+            10,
+            0,
+            11
+          ]
+        ],
+        "testSamples": 84
+      }
+    },
+    {
+      "seed": 101,
+      "trainingSeconds": 11.272,
+      "validationAccuracy": 0.7976,
+      "validationMacroF1": 0.7964,
+      "test": {
+        "accuracy": 0.7024,
+        "macroF1": 0.6959,
+        "perClass": {
+          "tomato_bacterial_spot": {
+            "precision": 0.6818,
+            "recall": 0.7143,
+            "f1": 0.6977,
+            "support": 21
+          },
+          "tomato_early_blight": {
+            "precision": 0.5455,
+            "recall": 0.5714,
+            "f1": 0.5581,
+            "support": 21
+          },
+          "tomato_healthy": {
+            "precision": 0.875,
+            "recall": 1.0,
+            "f1": 0.9333,
+            "support": 21
+          },
+          "tomato_late_blight": {
+            "precision": 0.6875,
+            "recall": 0.5238,
+            "f1": 0.5946,
+            "support": 21
+          }
+        },
+        "confusionMatrix": [
+          [
+            15,
+            1,
+            0,
+            5
+          ],
+          [
+            7,
+            12,
+            2,
+            0
+          ],
+          [
+            0,
+            0,
+            21,
+            0
+          ],
+          [
+            0,
+            9,
+            1,
+            11
+          ]
+        ],
+        "testSamples": 84
+      }
+    },
+    {
+      "seed": 2026,
+      "trainingSeconds": 11.158,
+      "validationAccuracy": 0.8095,
+      "validationMacroF1": 0.8045,
+      "test": {
+        "accuracy": 0.7024,
+        "macroF1": 0.7038,
+        "perClass": {
+          "tomato_bacterial_spot": {
+            "precision": 0.7143,
+            "recall": 0.7143,
+            "f1": 0.7143,
+            "support": 21
+          },
+          "tomato_early_blight": {
+            "precision": 0.5,
+            "recall": 0.5714,
+            "f1": 0.5333,
+            "support": 21
+          },
+          "tomato_healthy": {
+            "precision": 0.9524,
+            "recall": 0.9524,
+            "f1": 0.9524,
+            "support": 21
+          },
+          "tomato_late_blight": {
+            "precision": 0.6667,
+            "recall": 0.5714,
+            "f1": 0.6154,
+            "support": 21
+          }
+        },
+        "confusionMatrix": [
+          [
+            15,
+            2,
+            0,
+            4
+          ],
+          [
+            6,
+            12,
+            1,
+            2
+          ],
+          [
+            0,
+            1,
+            20,
+            0
+          ],
+          [
+            0,
+            9,
+            0,
+            12
+          ]
+        ],
+        "testSamples": 84
+      }
+    }
+  ],
+  "selectedModel": {
+    "seed": 42,
+    "trainingSeconds": 11.018,
+    "validationAccuracy": 0.8095,
+    "validationMacroF1": 0.8085,
+    "test": {
+      "accuracy": 0.7024,
+      "macroF1": 0.706,
+      "perClass": {
+        "tomato_bacterial_spot": {
+          "precision": 0.7,
+          "recall": 0.6667,
+          "f1": 0.6829,
+          "support": 21
+        },
+        "tomato_early_blight": {
+          "precision": 0.4828,
+          "recall": 0.6667,
+          "f1": 0.56,
+          "support": 21
+        },
+        "tomato_healthy": {
+          "precision": 0.9524,
+          "recall": 0.9524,
+          "f1": 0.9524,
+          "support": 21
+        },
+        "tomato_late_blight": {
+          "precision": 0.7857,
+          "recall": 0.5238,
+          "f1": 0.6286,
+          "support": 21
+        }
+      },
+      "confusionMatrix": [
+        [
+          14,
+          4,
+          0,
+          3
+        ],
+        [
+          6,
+          14,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          20,
+          0
+        ],
+        [
+          0,
+          10,
+          0,
+          11
+        ]
+      ],
+      "testSamples": 84
+    },
+    "modelVersion": "quantum-vqc-4q-pennylane-v1",
+    "circuitLatency": {
+      "meanMs": 10.41,
+      "p95Ms": 10.98,
+      "samplesTimed": 25,
+      "note": "Quantum circuit + readout only; full image inference adds ResNet18 feature extraction latency."
+    },
+    "scoreCalibration": "uncalibrated_softmax_probabilities"
+  }
+}
