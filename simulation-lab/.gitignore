@@ -1,0 +1,5 @@
+
+*.tsbuildinfo
+core
+core.*
+gazebo/last-run.json

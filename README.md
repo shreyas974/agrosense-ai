@@ -26,3 +26,7 @@ Read [the full team rulebook](docs/TEAM-RULEBOOK.md) before implementation. An e
 - Separate hosted Python service needed for hosted live inference; Vercel cannot reach a laptop's localhost.
 
 `main` is the shared integration branch. Work on your named branch and submit a pull request. Never commit credentials, datasets, virtual environments, or model checkpoints.
+
+## Shreyas simulation implementation
+
+The `shreyas/ai-qml-simulation` branch now includes [simulation-lab](simulation-lab/README.md): a standalone Next.js 3D demo, trained synthetic classical/QML comparison, and an Ubuntu Gazebo Harmonic rover with a live operations dashboard. See the verification record in `simulation-lab/gazebo/VERIFICATION.md`. This does not provide validated real-crop diagnosis or real medicine preparation.

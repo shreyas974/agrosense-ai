@@ -1,0 +1,69 @@
+{
+  "version": "synthetic-v1",
+  "provenance": "synthetic features; not real leaf images",
+  "seed": 42,
+  "samples": 320,
+  "trainSamples": 220,
+  "validationSamples": 50,
+  "testSamples": 50,
+  "features": [
+    "spotCoverage",
+    "yellowing",
+    "textureDamage",
+    "greenness"
+  ],
+  "classical": {
+    "parameters": [
+      6.531077825253504,
+      3.663068364565327,
+      2.603150430963319,
+      -2.9784815518886645,
+      -4.5633935945729185
+    ],
+    "accuracy": 0.88,
+    "macroF1": 0.875,
+    "confusionMatrix": [
+      [
+        27,
+        2
+      ],
+      [
+        4,
+        17
+      ]
+    ],
+    "trainingSeconds": 0.0069763139999849955,
+    "converged": true
+  },
+  "quantum": {
+    "parameters": [
+      0.07161805901066255,
+      1.6489494871299268,
+      1.3817279668360039,
+      -0.15056708813121142,
+      -0.6393310469795249,
+      0.22852983249787848,
+      -0.6407600921401955,
+      0.7604596914024963,
+      -2.7083852624657982,
+      0.9203822298493316,
+      2.4102646407467168,
+      -3.341893246869579,
+      0.8560660211796582
+    ],
+    "accuracy": 0.88,
+    "macroF1": 0.8768472906403941,
+    "confusionMatrix": [
+      [
+        26,
+        3
+      ],
+      [
+        3,
+        18
+      ]
+    ],
+    "trainingSeconds": 0.7978967019989796,
+    "converged": true
+  }
+}
