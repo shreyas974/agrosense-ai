@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" width="900" height="420">
+<rect width="900" height="420" rx="18" fill="#F9FBF8" stroke="#CAD2C9" stroke-width="1.5"/>
+<text x="36" y="42" font-family="system-ui,sans-serif" font-size="18" font-weight="700" fill="#121C14">Kanmani v2.2 — 4-Qubit PennyLane VQC vs Classical Baselines (PlantVillage Tomato, n=207)</text>
+<text x="36" y="64" font-family="ui-monospace,monospace" font-size="12" fill="#4A544B">Held-out test accuracy &amp; Macro-F1 · PennyLane default.qubit statevector simulation · Zero-leakage split</text>
+<rect x="595" y="76" width="14" height="14" rx="3" fill="#0E5D5E"/><text x="616" y="88" font-family="system-ui,sans-serif" font-size="12" fill="#121C14">Test Accuracy (%)</text>
+<rect x="742" y="76" width="14" height="14" rx="3" fill="#59C6C7"/><text x="763" y="88" font-family="system-ui,sans-serif" font-size="12" fill="#121C14">Macro-F1 (%)</text>
+<line x1="320.0" y1="108" x2="320.0" y2="365" stroke="#CAD2C9" stroke-dasharray="4 4"/>
+<text x="320.0" y="388" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#4A544B">94%</text>
+<line x1="442.5" y1="108" x2="442.5" y2="365" stroke="#CAD2C9" stroke-dasharray="4 4"/>
+<text x="442.5" y="388" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#4A544B">95%</text>
+<line x1="565.0" y1="108" x2="565.0" y2="365" stroke="#CAD2C9" stroke-dasharray="4 4"/>
+<text x="565.0" y="388" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#4A544B">96%</text>
+<line x1="687.5" y1="108" x2="687.5" y2="365" stroke="#CAD2C9" stroke-dasharray="4 4"/>
+<text x="687.5" y="388" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#4A544B">97%</text>
+<line x1="810.0" y1="108" x2="810.0" y2="365" stroke="#CAD2C9" stroke-dasharray="4 4"/>
+<text x="810.0" y="388" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#4A544B">98%</text>
+<text x="36" y="142" font-family="system-ui,sans-serif" font-size="13" font-weight="600" fill="#121C14">4q PennyLane VQC (84 params · Primary)</text>
+<rect x="320" y="122" width="379.7" height="20" rx="5" fill="#0E5D5E"/>
+<text x="707.7" y="136" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#121C14">97.10%</text>
+<rect x="320" y="146" width="378.5" height="18" rx="5" fill="#59C6C7"/>
+<text x="706.5" y="159" font-family="ui-monospace,monospace" font-size="11.5" fill="#4A544B">97.09%</text>
+<text x="36" y="204" font-family="system-ui,sans-serif" font-size="13" font-weight="600" fill="#121C14">ResNet18 Transfer (512-d / ~8.4M)</text>
+<rect x="320" y="184" width="379.7" height="20" rx="5" fill="#286931"/>
+<text x="707.7" y="198" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#121C14">97.10%</text>
+<rect x="320" y="208" width="378.5" height="18" rx="5" fill="#74B87E"/>
+<text x="706.5" y="221" font-family="ui-monospace,monospace" font-size="11.5" fill="#4A544B">97.09%</text>
+<text x="36" y="266" font-family="system-ui,sans-serif" font-size="13" font-weight="600" fill="#121C14">Classical PCA-4 LR (4-d bottleneck)</text>
+<rect x="320" y="246" width="320.9" height="20" rx="5" fill="#5E7B78"/>
+<text x="648.9" y="260" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#121C14">96.62%</text>
+<rect x="320" y="270" width="318.5" height="18" rx="5" fill="#9CB4B1"/>
+<text x="646.5" y="283" font-family="ui-monospace,monospace" font-size="11.5" fill="#4A544B">96.60%</text>
+<text x="36" y="328" font-family="system-ui,sans-serif" font-size="13" font-weight="600" fill="#121C14">Classical PCA-4 MLP (4-d bottleneck)</text>
+<rect x="320" y="308" width="262.2" height="20" rx="5" fill="#747D74"/>
+<text x="590.2" y="322" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#121C14">96.14%</text>
+<rect x="320" y="332" width="258.5" height="18" rx="5" fill="#B0BDB4"/>
+<text x="586.5" y="345" font-family="ui-monospace,monospace" font-size="11.5" fill="#4A544B">96.11%</text>
+</svg>

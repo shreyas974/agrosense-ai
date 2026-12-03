@@ -1,0 +1,12 @@
+import {before,after,test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
+import {doc,setDoc,getDoc,updateDoc,serverTimestamp,collection,getDocs} from 'firebase/firestore';
+let env;
+before(async()=>{env=await initializeTestEnvironment({projectId:'demo-kanmani',firestore:{host:'127.0.0.1',port:8085,rules:readFileSync('../firestore.rules','utf8')}});});
+after(async()=>{await env?.cleanup();});
+const valid=()=>({name:'Test Researcher',email:'alice@example.test',organization:'Test lab',scope:'research',notes:'Synthetic test',createdAt:serverTimestamp()});
+test('owner can create and read private inquiry',async()=>{const db=env.authenticatedContext('alice',{email:'alice@example.test'}).firestore();const ref=doc(db,'kanmaniUsers/alice/inquiries/one');await assertSucceeds(setDoc(ref,valid()));await assertSucceeds(getDoc(ref));});
+test('anonymous and other users cannot read or write',async()=>{for(const ctx of [env.unauthenticatedContext(),env.authenticatedContext('bob',{email:'bob@example.test'})]){const db=ctx.firestore();await assertFails(getDoc(doc(db,'kanmaniUsers/alice/inquiries/one')));await assertFails(setDoc(doc(db,'kanmaniUsers/alice/inquiries/bad'),valid()));await assertFails(getDocs(collection(db,'kanmaniUsers/alice/inquiries')));}});
+test('extra fields, oversized strings, wrong types and spoofed email fail',async()=>{const db=env.authenticatedContext('alice',{email:'alice@example.test'}).firestore();for(const patch of [{role:'admin'},{notes:'x'.repeat(2001)},{name:42},{email:'bob@example.test'},{createdAt:new Date(0)},{scope:'invalid'}])await assertFails(setDoc(doc(db,'kanmaniUsers/alice/inquiries/bad'),{...valid(),...patch}));});
+test('updates cannot bypass validation and unrelated paths remain denied',async()=>{const db=env.authenticatedContext('alice',{email:'alice@example.test'}).firestore();await assertFails(updateDoc(doc(db,'kanmaniUsers/alice/inquiries/one'),{name:'hijacked'}));await assertFails(setDoc(doc(db,'users/alice'),{role:'admin'}));});

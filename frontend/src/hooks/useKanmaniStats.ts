@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/apiFetch';
 import { useEffect, useState } from 'react';
 import type { LiveKanmaniStats } from '../components/landing/HeroSpatialStack';
 
@@ -20,7 +21,7 @@ export function useKanmaniStats(): LiveKanmaniStats {
 
   useEffect(() => {
     let active = true;
-    fetch(`${API_BASE}/v1/training-metrics`)
+    apiFetch(`${API_BASE}/v1/training-metrics`)
       .then((r) => (r.ok ? r.json() : null))
       .then((m) => {
         if (!active || !m) return;
@@ -55,3 +56,4 @@ export function useKanmaniStats(): LiveKanmaniStats {
 
   return stats;
 }
+

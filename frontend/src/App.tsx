@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppNavbar } from './components/Navbar';
 import { KanmaniVoiceAssistant } from './components/KanmaniVoiceAssistant';
@@ -8,11 +8,11 @@ import { AgroProvider } from './context/AgroContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
-import { KanmaniRoverPage } from './pages/KanmaniRoverPage';
+const KanmaniRoverPage = lazy(() => import('./pages/KanmaniRoverPage').then(m => ({ default: m.KanmaniRoverPage })));
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
-import { PredictPage } from './pages/PredictPage';
-import { QuantumDefensePage } from './pages/QuantumDefensePage';
+const PredictPage = lazy(() => import('./pages/PredictPage').then(m => ({ default: m.PredictPage })));
+const QuantumDefensePage = lazy(() => import('./pages/QuantumDefensePage').then(m => ({ default: m.QuantumDefensePage })));
 import { WorkPage } from './pages/WorkPage';
 
 const RequireAuth: React.FC<{ children: React.ReactElement }> = ({ children }) => {
@@ -39,7 +39,7 @@ export const App: React.FC = () => {
         <AgroProvider>
           <AppNavbar />
           <SiteShell>
-            <Routes>
+            <Suspense fallback={<div className="p-12" role="status">Loading field workspace…</div>}><Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/work" element={<WorkPage />} />
               <Route path="/solutions" element={<WorkPage />} />
@@ -71,7 +71,7 @@ export const App: React.FC = () => {
                 }
               />
               <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+            </Routes></Suspense>
           </SiteShell>
           <PredictionDrawer />
           <KanmaniVoiceAssistant />

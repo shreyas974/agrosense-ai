@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/apiFetch';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -98,7 +99,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
     async (text: string, targetLang: LockedLang, targetVoice: VoiceGender) => {
       setSpeaking(true);
       try {
-        const res = await fetch(`${API_BASE}/api/speak`, {
+        const res = await apiFetch(`${API_BASE}/api/speak`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ schemaVersion: '1.0', text, lang: targetLang, voice: targetVoice }),
@@ -155,7 +156,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
       ]);
 
       try {
-        const res = await fetch(`${API_BASE}/api/kanmani/chat`, {
+        const res = await apiFetch(`${API_BASE}/api/kanmani/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: clean, lang, voice }),
@@ -249,7 +250,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
     setLang(nextLang);
     setVoice(nextVoice);
     try {
-      await fetch(`${API_BASE}/api/voice/config`, {
+      await apiFetch(`${API_BASE}/api/voice/config`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lang: nextLang, voice: nextVoice }),

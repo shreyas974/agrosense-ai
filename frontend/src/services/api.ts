@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/apiFetch';
 import {
   mockPredictCrop,
   mockPredictDisease,
@@ -20,7 +21,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 6000);
   try {
-    const res = await fetch(`${API_BASE}${url}`, { ...init, signal: controller.signal });
+    const res = await apiFetch(`${API_BASE}${url}`, { ...init, signal: controller.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return (await res.json()) as T;
   } finally {

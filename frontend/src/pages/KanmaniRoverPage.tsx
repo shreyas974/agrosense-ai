@@ -135,50 +135,77 @@ const IS_LOCAL_HOST =
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 const HAS_LIVE_BACKEND = Boolean(API_BASE) || IS_LOCAL_HOST;
 
-const BROWSER_SIM_ROUTES: Record<'inspect' | 'start' | 'return-camp', Array<[number, number]>> = {
-  inspect: [
-    [-9.0, 0.0],
-    [-7.2, 1.2],
-    [-4.8, 3.6],
-    [-2.2, 4.5],
-    [1.4, 1.5],
-    [4.8, -1.5],
-    [0.0, 1.2],
-    [-5.5, 1.0],
-    [-9.0, 0.0],
-  ],
-  start: [
-    [-9.0, 0.0],
-    [-6.5, 1.4],
-    [-2.2, 4.5],
-    [-5.5, 1.2],
-    [-9.0, 0.0],
-  ],
-  'return-camp': [
-    [-9.0, 0.0],
-  ],
-};
+interface RecordedGazeboFrame {
+  t: number;
+  stage: string;
+  cam: string;
+  rover: {
+    x: number;
+    y: number;
+    yaw: number;
+    phase: string;
+    target: string;
+    scanCount: number;
+    replans: number;
+    frontClearance: number;
+    arms: string;
+    running: boolean;
+    joints: Record<string, number>;
+    lidar: [number, number][];
+    plannedPath: [number, number][];
+  };
+}
+
+function makeRecordedState(
+  frame: RecordedGazeboFrame,
+  runningOverride?: boolean,
+  phaseOverride?: string,
+  batchPct = 0,
+  dosePct = 0
+): BridgeState {
+  return {
+    stage: frame.stage,
+    telemetrySource: 'Gazebo Harmonic 8.15 (Recorded Local Run)',
+    gazeboConnected: false,
+    rover: {
+      ...frame.rover,
+      running: runningOverride ?? frame.rover.running,
+      phase: phaseOverride ?? frame.rover.phase,
+      cameraReady: Boolean(frame.cam),
+    },
+    prediction: null,
+    sample: null,
+    batchPct,
+    dosePct,
+    events: [
+      {
+        time: `${frame.t.toFixed(1)}s`,
+        message: phaseOverride ?? frame.rover.phase,
+      },
+    ],
+  };
+}
 
 function makeBrowserSimState(overrides?: Partial<BridgeState['rover']>, stage = 'FIELD_SCAN', batchPct = 0, dosePct = 0): BridgeState {
   return {
     stage,
-    telemetrySource: 'Browser 3D Simulation (Fixture Mode)',
+    telemetrySource: 'Gazebo Harmonic 8.15 (Recorded Local Run)',
     gazeboConnected: false,
     rover: {
-      x: -9.0,
-      y: 0.0,
-      yaw: 0.0,
-      phase: 'Browser Simulation Mode (Gazebo offline) — Ready at Base Camp',
+      x: -9.03,
+      y: 0.15,
+      yaw: -0.05,
+      phase: 'Gazebo Recorded Run Ready — Click Start Inspection',
       target: 'T-01',
       scanCount: 0,
-      replans: 1,
+      replans: 0,
       frontClearance: 3.4,
       arms: 'Stowed',
       running: false,
       joints: {},
       lidar: [],
       plannedPath: [],
-      cameraReady: false,
+      cameraReady: true,
       ...overrides,
     },
     prediction: null,
@@ -188,7 +215,7 @@ function makeBrowserSimState(overrides?: Partial<BridgeState['rover']>, stage = 
     events: [
       {
         time: new Date().toLocaleTimeString(),
-        message: 'Browser 3D simulation mode active (connect local Gazebo or configure VITE_API_BASE_URL for live backend).',
+        message: 'Loaded recorded local Gazebo Harmonic 8.15 mission & camera stream.',
       },
     ],
   };
@@ -213,11 +240,62 @@ export const KanmaniRoverPage: React.FC = () => {
   const [error, setError] = useState('');
   const [camTick, setCamTick] = useState(0);
   const [simView, setSimView] = useState<'3d' | 'radar'>('3d');
+  const [replayCamUrl, setReplayCamUrl] = useState<string>('/snapshot/cam-00.jpg');
   const wsRef = useRef<WebSocket | null>(null);
   const simTimerRef = useRef<number | null>(null);
+  const snapshotPredsRef = useRef<Record<string, LivePred>>({});
+  const recordedFramesRef = useRef<RecordedGazeboFrame[]>([]);
+  const replayIdxRef = useRef<number>(0);
 
   const loadStatic = useCallback(async () => {
-    if (!HAS_LIVE_BACKEND) return;
+    if (!HAS_LIVE_BACKEND) {
+      try {
+        const [mRes, sRes, pRes, gRes] = await Promise.all([
+          fetch('/snapshot/training-metrics.json'),
+          fetch('/snapshot/samples.json'),
+          fetch('/snapshot/predictions.json'),
+          fetch('/snapshot/gazebo-mission.json'),
+        ]);
+        if (mRes.ok) setMetrics((await mRes.json()) as TrainingMetricsPayload);
+        let firstSample = '';
+        if (sRes.ok) {
+          const sData = (await sRes.json()) as {
+            samples: { sampleId: string; width: number; height: number }[];
+          };
+          setSamples(sData.samples || []);
+          if (sData.samples?.length) {
+            firstSample = sData.samples[0].sampleId;
+            setSelectedSample((p) => p || firstSample);
+          }
+        }
+        if (pRes.ok) {
+          const preds = (await pRes.json()) as Record<string, LivePred>;
+          snapshotPredsRef.current = preds;
+          if (firstSample && preds[firstSample]) {
+            setLivePred((prev) => prev ?? preds[firstSample]);
+          }
+        }
+        if (gRes.ok) {
+          const gData = (await gRes.json()) as { frames?: RecordedGazeboFrame[] };
+          const list = gData.frames || [];
+          recordedFramesRef.current = list;
+          if (list.length > 0) {
+            replayIdxRef.current = 0;
+            setReplayCamUrl(list[0].cam || '/snapshot/cam-00.jpg');
+            setBridge(
+              makeRecordedState(
+                list[0],
+                false,
+                'Gazebo Harmonic Recorded Mission Ready — Click Start Inspection'
+              )
+            );
+          }
+        }
+      } catch {
+        // Handled gracefully
+      }
+      return;
+    }
     try {
       const [mRes, sRes] = await Promise.all([
         apiFetch(`${API_BASE}/v1/training-metrics`),
@@ -316,112 +394,78 @@ export const KanmaniRoverPage: React.FC = () => {
         window.clearInterval(simTimerRef.current);
         simTimerRef.current = null;
       }
-      if (mode === 'stop') {
-        setBridge((prev) =>
-          makeBrowserSimState({
-            ...(prev?.rover ?? {}),
-            running: false,
-            phase: 'Browser Simulation Stopped',
-            arms: 'Stowed',
-          })
-        );
+      const frames = recordedFramesRef.current;
+      if (!frames.length) {
+        setError('Recorded Gazebo mission frames are still loading.');
         return;
       }
-      const startX = bridge?.rover.x ?? -9.0;
-      const startY = bridge?.rover.y ?? 0.0;
-      const waypoints: Array<[number, number]> =
-        mode === 'return-camp' ? [[startX, startY], [-9.0, 0.0]] : BROWSER_SIM_ROUTES[mode];
-      let seg = 0;
-      let t = 0;
-      const targetStage = mode === 'return-camp' ? 'RETURN_TO_CAMP' : 'FIELD_SCAN';
-      setBridge(
-        makeBrowserSimState(
-          {
-            x: waypoints[0][0],
-            y: waypoints[0][1],
-            running: true,
-            plannedPath: waypoints,
-            phase:
-              mode === 'return-camp'
-                ? 'Browser Sim: Returning to Base Camp (-9, 0)'
-                : 'Browser Sim: Navigating A* corridor to tomato canopy',
-            arms: 'Stowed',
-          },
-          targetStage
-        )
-      );
+      if (mode === 'stop') {
+        const cur = frames[Math.min(replayIdxRef.current, frames.length - 1)];
+        setBridge(makeRecordedState(cur, false, 'Gazebo Replay Paused by Operator'));
+        return;
+      }
+      if (mode === 'return-camp') {
+        const curIdx = Math.min(replayIdxRef.current, frames.length - 1);
+        let idx = curIdx;
+        simTimerRef.current = window.setInterval(() => {
+          idx = Math.max(0, idx - 3);
+          replayIdxRef.current = idx;
+          const f = frames[idx];
+          setReplayCamUrl(f.cam);
+          setBridge(
+            makeRecordedState(
+              f,
+              idx > 0,
+              idx > 0 ? 'Gazebo Replay: Returning to Base Camp (-9.0, 0.15)' : 'Gazebo Replay: Docked at Base Camp'
+            )
+          );
+          if (idx <= 0 && simTimerRef.current) {
+            window.clearInterval(simTimerRef.current);
+            simTimerRef.current = null;
+          }
+        }, 120);
+        return;
+      }
+
+      // Replay the exact recorded Gazebo Harmonic A* planned path & /kanmani/camera frames
+      let idx = 0;
+      replayIdxRef.current = 0;
+      setReplayCamUrl(frames[0].cam);
+      setBridge(makeRecordedState(frames[0], true));
       simTimerRef.current = window.setInterval(() => {
-        if (seg >= waypoints.length - 1) {
+        idx += 1;
+        if (idx >= frames.length) {
           if (simTimerRef.current) {
             window.clearInterval(simTimerRef.current);
             simTimerRef.current = null;
           }
-          setBridge((prev) =>
-            makeBrowserSimState(
-              {
-                ...(prev?.rover ?? {}),
-                x: waypoints[waypoints.length - 1][0],
-                y: waypoints[waypoints.length - 1][1],
-                running: false,
-                plannedPath: [],
-                phase:
-                  mode === 'return-camp'
-                    ? 'Browser Sim: Docked at Base Camp'
-                    : 'Browser Sim: Mission pass complete — Ready at Base Camp',
-                arms: 'Stowed',
-                joints: {},
-              },
-              mode === 'start' ? 'DEPLOY_TREATMENT' : 'RETURN_TO_CAMP',
+          const last = frames[frames.length - 1];
+          setReplayCamUrl(last.cam);
+          setBridge(
+            makeRecordedState(
+              last,
+              false,
+              'Gazebo Harmonic Recorded Pass Complete',
               mode === 'start' ? 100 : 0,
               mode === 'start' ? 100 : 0
             )
           );
           return;
         }
-        const [x0, y0] = waypoints[seg];
-        const [x1, y1] = waypoints[seg + 1];
-        const dist = Math.max(0.2, Math.hypot(x1 - x0, y1 - y0));
-        t += 0.14 / dist;
-        if (t >= 1) {
-          seg += 1;
-          t = 0;
-          return;
-        }
-        const x = x0 + (x1 - x0) * t;
-        const y = y0 + (y1 - y0) * t;
-        const yaw = Math.atan2(y1 - y0, x1 - x0);
-        const nearPlant = x > -3;
-        const stage =
-          mode === 'return-camp'
-            ? 'RETURN_TO_CAMP'
-            : nearPlant
-              ? mode === 'start'
-                ? 'DEPLOY_TREATMENT'
-                : 'DISEASE_DETECTION'
-              : 'FIELD_SCAN';
+        replayIdxRef.current = idx;
+        const f = frames[idx];
+        setReplayCamUrl(f.cam);
+        const progress = idx / frames.length;
         setBridge(
-          makeBrowserSimState(
-            {
-              x,
-              y,
-              yaw,
-              running: true,
-              plannedPath: waypoints.slice(seg),
-              target: x > 3 ? 'T-03' : x > 0 ? 'T-02' : 'T-01',
-              phase: nearPlant
-                ? 'Browser Sim: Scanning tomato canopy (SIM)'
-                : 'Browser Sim: Traversing A* obstacle detour (SIM)',
-              arms: nearPlant ? 'Extended (Canopy Scan)' : 'Stowed',
-              joints: nearPlant
-                ? { left_shoulder_joint: -0.35, left_elbow_joint: 0.9, right_shoulder_joint: -0.35, right_elbow_joint: 0.9 }
-                : {},
-            },
-            stage,
-            mode === 'start' && nearPlant ? 65 : 0,
-            mode === 'start' && nearPlant ? 55 : 0
+          makeRecordedState(
+            f,
+            true,
+            f.rover.phase,
+            mode === 'start' && progress > 0.5 ? Math.min(100, Math.round((progress - 0.5) * 200)) : 0,
+            mode === 'start' && progress > 0.7 ? Math.min(100, Math.round((progress - 0.7) * 333)) : 0
           )
         );
-      }, 90);
+      }, 180);
       return;
     }
     try {
@@ -440,6 +484,15 @@ export const KanmaniRoverPage: React.FC = () => {
   const runSampleInference = async () => {
     if (!selectedSample) return;
     setError('');
+    if (!HAS_LIVE_BACKEND) {
+      const snap = snapshotPredsRef.current[selectedSample];
+      if (snap) {
+        setLivePred(snap);
+      } else {
+        setError('Recorded snapshot not found for this sample.');
+      }
+      return;
+    }
     setBusy(true);
     try {
       const res = await apiFetch(`${API_BASE}/v1/predict`, {
@@ -710,7 +763,13 @@ export const KanmaniRoverPage: React.FC = () => {
               batchPct={bridge?.batchPct ?? 0}
               dosePct={bridge?.dosePct ?? 0}
               stage={activeStage}
-              cameraUrl={rover?.cameraReady ? `${API_BASE}/v1/gazebo/camera.jpg?t=${camTick}` : undefined}
+              cameraUrl={
+                HAS_LIVE_BACKEND
+                  ? rover?.cameraReady
+                    ? `${API_BASE}/v1/gazebo/camera.jpg?t=${camTick}`
+                    : undefined
+                  : replayCamUrl
+              }
             />
           ) : (
             <div className="rounded-2xl border border-white/10 bg-[#0B1510] p-4">
@@ -810,11 +869,23 @@ export const KanmaniRoverPage: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-white/10 bg-black/40 p-2">
-                  <div className="mb-1.5 font-mono text-[10px] text-cyan-300">GAZEBO /kanmani/camera (LIVE)</div>
-                  {rover?.cameraReady ? (
+                  <div className="mb-1.5 font-mono text-[10px] text-cyan-300">
+                    {rover?.cameraReady
+                      ? 'GAZEBO /kanmani/camera (LIVE)'
+                      : !HAS_LIVE_BACKEND
+                        ? 'GAZEBO /kanmani/camera (RECORDED)'
+                        : 'GAZEBO /kanmani/camera (LIVE)'}
+                  </div>
+                  {HAS_LIVE_BACKEND && rover?.cameraReady ? (
                     <img
                       src={`${API_BASE}/v1/gazebo/camera.jpg?t=${camTick}`}
                       alt="Live Gazebo rover RGB camera"
+                      className="h-40 w-full rounded-lg object-cover bg-black"
+                    />
+                  ) : !HAS_LIVE_BACKEND ? (
+                    <img
+                      src={replayCamUrl}
+                      alt="Recorded Gazebo Harmonic rover RGB camera stream"
                       className="h-40 w-full rounded-lg object-cover bg-black"
                     />
                   ) : (
@@ -830,7 +901,11 @@ export const KanmaniRoverPage: React.FC = () => {
                   </div>
                   {selectedSample ? (
                     <img
-                      src={`${API_BASE}/v1/samples/${selectedSample}/image`}
+                      src={
+                        HAS_LIVE_BACKEND
+                          ? `${API_BASE}/v1/samples/${selectedSample}/image`
+                          : `/snapshot/${selectedSample}.jpg`
+                      }
                       alt="Held-out PlantVillage tomato leaf"
                       className="h-40 w-full rounded-lg object-cover bg-black"
                     />

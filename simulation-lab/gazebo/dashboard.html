@@ -76,7 +76,7 @@ pre{white-space:pre-wrap;font:13px/1.7 system-ui;max-height:240px;overflow:auto}
   </section>
 
   <section class="panel">
-    <h2>Live rover camera</h2><img id="camera" alt="Actual Gazebo RGB camera" style="width:100%;background:#ddd"/><div id="inspections"></div><h2>Operations</h2>
+    <h2>Live rover camera</h2><div id="camera-feed"><p id="camera-status" role="status">Waiting for a live camera frame…</p></div><div id="inspections"></div><h2>Operations</h2>
     <p id="navigation"></p>
     <p id="arms"></p>
     <pre id="joints"></pre>
@@ -143,7 +143,24 @@ async function poll() {
     const atCamp = Math.hypot(s.x + 9, s.y) < .6;
     $('start').disabled = s.running || !s.connected || !atCamp;
     $('inspect').disabled = s.running || !s.connected || !s.cameraReady || !atCamp;
-    if (s.cameraReady) $('camera').src = '/camera.jpg?t=' + Date.now();
+    let camera = $('camera');
+    if (s.cameraReady) {
+      if (!camera) {
+        camera = new Image();
+        camera.id = 'camera';
+        camera.alt = 'Actual Gazebo RGB camera';
+        camera.style.width = '100%';
+        camera.hidden = true;
+        camera.onload = () => { camera.hidden = false; $('camera-status').hidden = true; };
+        camera.onerror = () => { camera.hidden = true; $('camera-status').hidden = false; $('camera-status').textContent = 'Camera frame unavailable; reconnecting…'; };
+        camera.src = '/camera.jpg?t=' + Date.now();
+        $('camera-feed').appendChild(camera);
+      } else camera.src = '/camera.jpg?t=' + Date.now();
+    } else {
+      if (camera) camera.hidden = true;
+      $('camera-status').hidden = false;
+      $('camera-status').textContent = 'Waiting for a live camera frame…';
+    }
     $('inspections').textContent = (s.inspectionResults || []).map(r => r.plantId + ': camera captured; paired real leaf — classical ' + r.pairedDatasetPrediction.classical.predictedClass + ', quantum ' + r.pairedDatasetPrediction.quantum.predictedClass).join(' | ');
     $('navigation').textContent = `LiDAR scans: ${s.scanCount || 0} · Replans: ${s.replans || 0} · Forward clearance: ${(s.frontClearance || 0).toFixed(2)} m`;
     $('arms').textContent = 'Dual arms: ' + (s.arms || 'Waiting');

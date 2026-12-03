@@ -1,0 +1,7 @@
+rules_version = '2';
+// No cloud file storage workflow is enabled. Preserve the project's deny-all policy.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}

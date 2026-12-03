@@ -161,7 +161,6 @@ export const PredictionSuite: React.FC<PredictionSuiteProps> = ({
       setSoilResult(s.result);
       setYieldResult(y.result);
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleFilePick = (file: File | null) => {

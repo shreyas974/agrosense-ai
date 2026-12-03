@@ -1,0 +1,60 @@
+{
+  "samples": [
+    {
+      "sampleId": "PV-TOM-001",
+      "cropSpecies": "Tomato",
+      "width": 256,
+      "height": 256,
+      "provenance": "PlantVillage (spMohanty/PlantVillage-Dataset@7f7ecc7e1e) held-out test image; label withheld from inference"
+    },
+    {
+      "sampleId": "PV-TOM-026",
+      "cropSpecies": "Tomato",
+      "width": 256,
+      "height": 256,
+      "provenance": "PlantVillage (spMohanty/PlantVillage-Dataset@7f7ecc7e1e) held-out test image; label withheld from inference"
+    },
+    {
+      "sampleId": "PV-TOM-051",
+      "cropSpecies": "Tomato",
+      "width": 256,
+      "height": 256,
+      "provenance": "PlantVillage (spMohanty/PlantVillage-Dataset@7f7ecc7e1e) held-out test image; label withheld from inference"
+    },
+    {
+      "sampleId": "PV-TOM-076",
+      "cropSpecies": "Tomato",
+      "width": 256,
+      "height": 256,
+      "provenance": "PlantVillage (spMohanty/PlantVillage-Dataset@7f7ecc7e1e) held-out test image; label withheld from inference"
+    },
+    {
+      "sampleId": "PV-TOM-101",
+      "cropSpecies": "Tomato",
+      "width": 256,
+      "height": 256,
+      "provenance": "PlantVillage (spMohanty/PlantVillage-Dataset@7f7ecc7e1e) held-out test image; label withheld from inference"
+    },
+    {
+      "sampleId": "PV-TOM-126",
+      "cropSpecies": "Tomato",
+      "width": 256,
+      "height": 256,
+      "provenance": "PlantVillage (spMohanty/PlantVillage-Dataset@7f7ecc7e1e) held-out test image; label withheld from inference"
+    },
+    {
+      "sampleId": "PV-TOM-151",
+      "cropSpecies": "Tomato",
+      "width": 256,
+      "height": 256,
+      "provenance": "PlantVillage (spMohanty/PlantVillage-Dataset@7f7ecc7e1e) held-out test image; label withheld from inference"
+    },
+    {
+      "sampleId": "PV-TOM-176",
+      "cropSpecies": "Tomato",
+      "width": 256,
+      "height": 256,
+      "provenance": "PlantVillage (spMohanty/PlantVillage-Dataset@7f7ecc7e1e) held-out test image; label withheld from inference"
+    }
+  ]
+}
