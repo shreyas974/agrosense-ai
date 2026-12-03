@@ -9,10 +9,20 @@ and Classical Fine-Tuned ResNet18 on deduplicated PlantVillage Tomato images.
 
 from __future__ import annotations
 
+import uuid
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
+
+
+class ContactInquiryInput(BaseModel):
+    scope: str = Field(min_length=2, max_length=64)
+    name: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=4, max_length=180)
+    organization: str = Field(min_length=2, max_length=160)
+    notes: str = Field(default="", max_length=2000)
 
 
 class CropPredictInput(BaseModel):
@@ -56,6 +66,22 @@ def _range_score(val: float, bounds: tuple[float, float], scale: float) -> float
 
 def create_farm_fixtures_router() -> APIRouter:
     router = APIRouter(prefix="/api", tags=["tabular-fixtures"])
+    inquiries: list[dict[str, Any]] = []
+
+    @router.post("/contact")
+    def submit_contact_inquiry(payload: ContactInquiryInput) -> dict[str, Any]:
+        ref_id = f"KAN-{uuid.uuid4().hex[:6].upper()}"
+        received_at = datetime.now(timezone.utc).isoformat()
+        record = {
+            "referenceId": ref_id,
+            "receivedAt": received_at,
+            "scope": payload.scope,
+            "name": payload.name,
+            "organization": payload.organization,
+            "mode": "local-in-memory",
+        }
+        inquiries.append(record)
+        return record
 
     @router.post("/predict/crop")
     def predict_crop_fixture(payload: CropPredictInput) -> dict[str, Any]:

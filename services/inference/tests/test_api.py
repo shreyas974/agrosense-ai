@@ -356,3 +356,16 @@ def test_deterministic_farm_fixture_endpoints_eliminate_frontend_404s() -> None:
     )
     assert r_yield.status_code == 200
     assert "Fixture" in r_yield.json()["modelVersion"]
+
+    r_contact = client.post(
+        "/api/contact",
+        json={
+            "scope": "research",
+            "name": "Dr. Ananya Rao",
+            "email": "ananya@agrolab.org",
+            "organization": "UAS Bengaluru",
+            "notes": "Evaluate 4-qubit VQC on tomato leaves",
+        },
+    )
+    assert r_contact.status_code == 200
+    assert r_contact.json()["referenceId"].startswith("KAN-")

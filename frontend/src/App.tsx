@@ -3,13 +3,17 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { AppNavbar } from './components/Navbar';
 import { KanmaniVoiceAssistant } from './components/KanmaniVoiceAssistant';
 import { PredictionDrawer } from './components/PredictionDrawer';
+import { SiteShell } from './components/layout/SiteShell';
 import { AgroProvider } from './context/AgroContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { AboutPage } from './pages/AboutPage';
+import { ContactPage } from './pages/ContactPage';
 import { KanmaniRoverPage } from './pages/KanmaniRoverPage';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { PredictPage } from './pages/PredictPage';
 import { QuantumDefensePage } from './pages/QuantumDefensePage';
+import { WorkPage } from './pages/WorkPage';
 
 const RequireAuth: React.FC<{ children: React.ReactElement }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -34,35 +38,41 @@ export const App: React.FC = () => {
       <AuthProvider>
         <AgroProvider>
           <AppNavbar />
-          <Routes>
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route
-              path="/kanmani-rover"
-              element={
-                <RequireAuth>
-                  <KanmaniRoverPage />
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/predict"
-              element={
-                <RequireAuth>
-                  <PredictPage />
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/quantum-defense"
-              element={
-                <RequireAuth>
-                  <QuantumDefensePage />
-                </RequireAuth>
-              }
-            />
-            <Route path="*" element={<Navigate to="/kanmani-rover" replace />} />
-          </Routes>
+          <SiteShell>
+            <Routes>
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/work" element={<WorkPage />} />
+              <Route path="/solutions" element={<WorkPage />} />
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="/contact" element={<ContactPage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route
+                path="/kanmani-rover"
+                element={
+                  <RequireAuth>
+                    <KanmaniRoverPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/predict"
+                element={
+                  <RequireAuth>
+                    <PredictPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/quantum-defense"
+                element={
+                  <RequireAuth>
+                    <QuantumDefensePage />
+                  </RequireAuth>
+                }
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </SiteShell>
           <PredictionDrawer />
           <KanmaniVoiceAssistant />
         </AgroProvider>

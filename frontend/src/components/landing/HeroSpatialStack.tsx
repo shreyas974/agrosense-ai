@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
-import { Atom, CheckCircle2, Cpu, Radio, ShieldCheck, Volume2 } from 'lucide-react';
+import { Atom, CheckCircle2, Radio, ShieldCheck, Volume2 } from 'lucide-react';
 
 export interface LiveKanmaniStats {
   qAcc: string;
@@ -33,16 +33,14 @@ export const HeroSpatialStack: React.FC<HeroSpatialStackProps> = ({ stats }) => 
 
     mm.add('(prefers-reduced-motion: no-preference)', () => {
       const ctx = gsap.context(() => {
-        // Gentle weightless ambient float (GPU transform-only)
         gsap.to(stack, {
-          y: -10,
-          duration: 3.6,
+          y: -8,
+          duration: 3.8,
           repeat: -1,
           yoyo: true,
           ease: 'sine.inOut',
         });
 
-        // Draw hero inline circuit bus lines once on load
         gsap.fromTo(
           '.hero-circuit-stroke',
           { strokeDashoffset: 1 },
@@ -51,11 +49,10 @@ export const HeroSpatialStack: React.FC<HeroSpatialStackProps> = ({ stats }) => 
             duration: 1.35,
             stagger: 0.08,
             ease: 'power3.out',
-            delay: 0.35,
+            delay: 0.3,
           }
         );
 
-        // 120fps pointer-driven 3D perspective tilt via gsap.quickTo
         const rotXTo = gsap.quickTo(stack, 'rotateX', { duration: 0.45, ease: 'power3.out' });
         const rotYTo = gsap.quickTo(stack, 'rotateY', { duration: 0.45, ease: 'power3.out' });
         const frontXTo = frontChipRef.current
@@ -76,12 +73,12 @@ export const HeroSpatialStack: React.FC<HeroSpatialStackProps> = ({ stats }) => 
           if (rect.width === 0 || rect.height === 0) return;
           const nx = (e.clientX - rect.left) / rect.width - 0.5;
           const ny = (e.clientY - rect.top) / rect.height - 0.5;
-          rotYTo(nx * 14);
-          rotXTo(-ny * 11);
-          frontXTo?.(nx * 18);
-          frontYTo?.(ny * 14);
-          backXTo?.(-nx * 14);
-          backYTo?.(-ny * 10);
+          rotYTo(nx * 13);
+          rotXTo(-ny * 10);
+          frontXTo?.(nx * 16);
+          frontYTo?.(ny * 12);
+          backXTo?.(-nx * 12);
+          backYTo?.(-ny * 9);
         };
 
         const onPointerLeave = () => {
@@ -111,49 +108,51 @@ export const HeroSpatialStack: React.FC<HeroSpatialStackProps> = ({ stats }) => 
   return (
     <div
       ref={stageRef}
-      className="perspective-stage relative mx-auto flex min-h-[420px] w-full max-w-[540px] items-center justify-center py-6 select-none"
+      className="perspective-stage relative mx-auto flex min-h-[430px] w-full max-w-[540px] items-center justify-center py-6 select-none"
     >
-      {/* Ambient static radial depth glow (never animated) */}
+      {/* Subtle architectural botanical halo (static, never animated) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-4 rounded-full opacity-60 blur-3xl"
+        className="pointer-events-none absolute inset-4 rounded-full opacity-55 blur-3xl"
         style={{
           background:
-            'radial-gradient(circle at 38% 35%, rgba(34,211,238,0.22), transparent 55%), radial-gradient(circle at 70% 72%, rgba(132,204,22,0.20), transparent 52%)',
+            'radial-gradient(circle at 32% 28%, rgba(19,111,58,0.18), transparent 58%), radial-gradient(circle at 74% 72%, rgba(154,91,6,0.14), transparent 55%)',
         }}
       />
 
       <div ref={stackRef} className="preserve-3d relative w-full">
-        {/* BACK DEPTH LAYER: 4-Qubit Entangled Circuit Blueprint */}
+        {/* BACK LAYER: 4-Qubit Optical Specimen Blueprint */}
         <div
           ref={backCardRef}
-          className="hero-stack-card spatial-glass absolute -top-8 -right-2 hidden w-[82%] rounded-2xl p-4 sm:block"
-          style={{ transform: 'translate3d(0, 0, -34px)' }}
+          className="hero-stack-card specimen-glass absolute -top-9 -right-1 hidden w-[84%] rounded-2xl p-4 text-white sm:block"
+          style={{ transform: 'translate3d(0, 0, -32px)' }}
         >
-          <div className="mb-2 flex items-center justify-between font-mono text-[10px] text-cyan-300/90">
-            <span className="inline-flex items-center gap-1.5 font-bold">
-              <Atom className="h-3.5 w-3.5" /> 4-QUBIT ENTANGLED DATA-RE-UPLOADING
+          <div className="mb-2 flex items-center justify-between font-mono text-[10px] text-emerald-200">
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <Atom className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+              4-qubit entangled re-uploading circuit
             </span>
-            <span className="text-slate-400">
-              Depth {stats.qDepth} · {stats.qGates} Gates
+            <span className="text-emerald-200/70">
+              Depth {stats.qDepth} / {stats.qGates} gates
             </span>
           </div>
           <svg
             viewBox="0 0 380 86"
             className="w-full"
-            aria-label="Four qubit PennyLane data re-uploading quantum circuit"
+            role="img"
+            aria-label="Four qubit PennyLane data re-uploading quantum circuit diagram"
           >
             {[0, 1, 2, 3].map((q) => {
               const y = 14 + q * 20;
               return (
                 <g key={q}>
-                  <text x="4" y={y + 3} fill="#64748b" fontSize="8" fontFamily="JetBrains Mono, monospace">
+                  <text x="4" y={y + 3} fill="#94a3b8" fontSize="8" fontFamily="JetBrains Mono, monospace">
                     q{q}
                   </text>
                   <path
                     d={`M 20 ${y} L 368 ${y}`}
                     fill="none"
-                    stroke="#1e3a34"
+                    stroke="#2c5340"
                     strokeWidth="1.2"
                     pathLength={1}
                     strokeDasharray={1}
@@ -167,12 +166,12 @@ export const HeroSpatialStack: React.FC<HeroSpatialStackProps> = ({ stats }) => 
                         width="44"
                         height="14"
                         rx="3"
-                        fill="#0b2432"
-                        stroke="#22d3ee"
-                        strokeOpacity="0.65"
+                        fill="#143525"
+                        stroke="#6ee7b7"
+                        strokeOpacity="0.6"
                         strokeWidth="0.9"
                       />
-                      <text x={gx + 6} y={y + 2.5} fill="#67e8f9" fontSize="6.5" fontFamily="JetBrains Mono, monospace">
+                      <text x={gx + 6} y={y + 2.5} fill="#d1fae5" fontSize="6.5" fontFamily="JetBrains Mono, monospace">
                         RY·RZ
                       </text>
                       <line
@@ -180,11 +179,11 @@ export const HeroSpatialStack: React.FC<HeroSpatialStackProps> = ({ stats }) => 
                         y1={y}
                         x2={gx + 58}
                         y2={14 + ((q + 1) % 4) * 20}
-                        stroke="#84cc16"
-                        strokeOpacity="0.55"
+                        stroke="#fbbf24"
+                        strokeOpacity="0.7"
                         strokeWidth="1"
                       />
-                      <circle cx={gx + 58} cy={y} r="2.2" fill="#84cc16" />
+                      <circle cx={gx + 58} cy={y} r="2.2" fill="#fbbf24" />
                     </g>
                   ))}
                   <rect
@@ -193,12 +192,12 @@ export const HeroSpatialStack: React.FC<HeroSpatialStackProps> = ({ stats }) => 
                     width="48"
                     height="14"
                     rx="3"
-                    fill="#123225"
-                    stroke="#22c55e"
+                    fill="#1c3f2c"
+                    stroke="#a7f3d0"
                     strokeOpacity="0.7"
                     strokeWidth="0.9"
                   />
-                  <text x="323" y={y + 2.5} fill="#86efac" fontSize="6.8" fontFamily="JetBrains Mono, monospace">
+                  <text x="323" y={y + 2.5} fill="#ecfdf5" fontSize="6.8" fontFamily="JetBrains Mono, monospace">
                     ⟨Z{q}Z{(q + 1) % 4}⟩
                   </text>
                 </g>
@@ -207,100 +206,93 @@ export const HeroSpatialStack: React.FC<HeroSpatialStackProps> = ({ stats }) => 
           </svg>
         </div>
 
-        {/* PRIMARY MID LAYER: Quantum VQC Telemetry Card */}
+        {/* PRIMARY MID LAYER: High-Contrast Botanical Field Instrument Card */}
         <div
-          className="hero-stack-card spatial-glass relative z-10 mt-10 rounded-3xl p-6"
-          style={{ transform: 'translate3d(0, 0, 20px)' }}
+          className="hero-stack-card relative z-10 mt-10 rounded-3xl border border-[var(--border-subtle)] bg-white p-6 shadow-[0_24px_60px_rgba(15,36,25,0.12)]"
+          style={{ transform: 'translate3d(0, 0, 22px)' }}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-400/15 px-3 py-1 font-mono text-[10px] font-bold text-cyan-200">
-              <Atom className="h-3.5 w-3.5" /> PRIMARY QUANTUM CLASSIFIER
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F2EA] px-3 py-1 font-display text-xs font-semibold text-[#0E582D]">
+              <Atom className="h-3.5 w-3.5" aria-hidden="true" />
+              Primary quantum classifier
             </span>
-            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-300">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Held-Out n={stats.n}
+            <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[var(--text-muted)]">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+              Held-out n={stats.n}
             </span>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-4">
-            <div className="rounded-2xl border border-cyan-400/30 bg-cyan-950/30 p-4">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-cyan-300/90">
-                4-Qubit PennyLane VQC
-              </div>
-              <div className="mt-1.5 text-3xl font-extrabold tabular-nums text-white">
+          <div className="mt-5 grid grid-cols-2 gap-3.5">
+            <div className="rounded-2xl border border-[#136F3A]/25 bg-[#F2F7F3] p-4">
+              <div className="text-xs font-medium text-[#136F3A]">4-qubit PennyLane VQC</div>
+              <div className="mt-1 font-display text-3xl font-bold tabular-nums text-[var(--text-primary)]">
                 {stats.qAcc}
               </div>
-              <div className="mt-1 font-mono text-[11px] text-cyan-200">
-                {stats.qParams} trainable params · {stats.qLatencyMs}ms
+              <div className="mt-1 font-mono text-[11px] text-[var(--text-muted)]">
+                {stats.qParams} params, {stats.qLatencyMs} ms
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                Classical CNN Ref
-              </div>
-              <div className="mt-1.5 text-3xl font-extrabold tabular-nums text-lime-300">
+            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[#FAFBF8] p-4">
+              <div className="text-xs font-medium text-[var(--text-muted)]">Classical ResNet18 ref</div>
+              <div className="mt-1 font-display text-3xl font-bold tabular-nums text-[var(--text-primary)]">
                 {stats.cAcc}
               </div>
-              <div className="mt-1 font-mono text-[11px] text-slate-400">
+              <div className="mt-1 font-mono text-[11px] text-[var(--text-muted)]">
                 8,395,780 head params
               </div>
             </div>
           </div>
 
-          {/* Parameter Efficiency Visual Bar (pure transform scaleX) */}
-          <div className="mt-5 space-y-2.5 rounded-2xl border border-white/10 bg-black/35 p-3.5 font-mono text-[11px]">
-            <div className="flex items-center justify-between text-slate-300">
-              <span className="inline-flex items-center gap-1.5">
-                <Cpu className="h-3.5 w-3.5 text-cyan-300" /> Same 4-d PCA Feature Space
-              </span>
-              <span className="text-lime-300 font-bold">Quantum Leads +0.5% to +1.0%</span>
+          <div className="mt-4 rounded-2xl border border-[var(--border-subtle)] bg-[#F7F9F4] p-3.5">
+            <div className="flex items-center justify-between text-xs font-medium text-[var(--text-primary)]">
+              <span>Identical PCA(4) compressed space</span>
+              <span className="font-mono font-semibold text-[#9A5B06]">+0.5% to +1.0% lead</span>
             </div>
-            <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
-              <div className="rounded-lg border border-cyan-400/40 bg-cyan-400/15 py-1.5">
-                <div className="text-cyan-200">4q VQC</div>
-                <div className="text-sm font-extrabold text-white">{stats.qAcc}</div>
+            <div className="mt-2.5 grid grid-cols-3 gap-2 text-center font-mono text-[11px]">
+              <div className="rounded-xl border border-[#136F3A]/35 bg-white py-2">
+                <div className="text-[10px] text-[#136F3A]">4q VQC</div>
+                <div className="text-sm font-bold text-[var(--text-primary)]">{stats.qAcc}</div>
               </div>
-              <div className="rounded-lg border border-white/10 bg-white/[0.03] py-1.5">
-                <div className="text-slate-400">PCA-4 LR</div>
-                <div className="text-sm font-bold text-emerald-300">{stats.pca4LrAcc}</div>
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-white py-2">
+                <div className="text-[10px] text-[var(--text-muted)]">PCA-4 LR</div>
+                <div className="text-sm font-bold text-[var(--text-primary)]">{stats.pca4LrAcc}</div>
               </div>
-              <div className="rounded-lg border border-white/10 bg-white/[0.03] py-1.5">
-                <div className="text-slate-400">PCA-4 MLP</div>
-                <div className="text-sm font-bold text-slate-200">{stats.pca4MlpAcc}</div>
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-white py-2">
+                <div className="text-[10px] text-[var(--text-muted)]">PCA-4 MLP</div>
+                <div className="text-sm font-bold text-[var(--text-primary)]">{stats.pca4MlpAcc}</div>
               </div>
             </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between text-[11px] text-slate-400">
+          <div className="mt-4 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              Zero leakage · dHash deduplicated PlantVillage
+              <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+              dHash deduplicated PlantVillage splits
             </span>
-            <span className="font-mono text-[10px] text-slate-500">default.qubit</span>
+            <span className="font-mono text-[10px]">default.qubit</span>
           </div>
         </div>
 
-        {/* FRONT FLOATING CHIP: Gazebo Live Twin & Voice Status */}
+        {/* FRONT FLOATING CHIP: Live Gazebo Bridge & Bilingual Voice */}
         <div
           ref={frontChipRef}
-          className="hero-stack-card spatial-glass relative z-20 -mt-5 ml-auto flex w-[88%] flex-wrap items-center justify-between gap-2 rounded-2xl border-lime-400/35 px-4 py-3 sm:w-[78%]"
+          className="hero-stack-card specimen-glass relative z-20 -mt-5 ml-auto flex w-[88%] flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 text-white sm:w-[80%]"
           style={{ transform: 'translate3d(0, 0, 56px)' }}
         >
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-lime-400 text-[#07100B]">
-              <Radio className="h-4 w-4" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#136F3A] text-white">
+              <Radio className="h-4 w-4" aria-hidden="true" />
             </span>
             <div>
-              <div className="font-mono text-[11px] font-bold text-white">
-                Gazebo Harmonic 8.15 Twin
-              </div>
-              <div className="font-mono text-[10px] text-lime-300">
-                360° LiDAR · 8 Arm Joints · 4 Hz WS
+              <div className="font-display text-xs font-bold text-white">Gazebo Harmonic 8.15 twin</div>
+              <div className="font-mono text-[10px] text-emerald-200/85">
+                360° LiDAR, 8 arm joints, 4 Hz stream
               </div>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-cyan-200">
-            <Volume2 className="h-3 w-3 text-cyan-300" /> EN / <span className="font-kannada">ಕನ್ನಡ</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-[10px] text-amber-200">
+            <Volume2 className="h-3 w-3" aria-hidden="true" /> EN / <span className="font-kannada">ಕನ್ನಡ</span>
           </span>
         </div>
       </div>
