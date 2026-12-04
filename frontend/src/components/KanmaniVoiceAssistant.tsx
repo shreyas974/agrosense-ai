@@ -1,6 +1,6 @@
 import { apiFetch } from '../lib/apiFetch';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Atom,
   MessageSquare,
@@ -63,7 +63,7 @@ function buildOfflineGroundedReply(query: string, targetLang: LockedLang): { rep
     if (isQuantum) {
       return {
         topic: 'quantum-vqc',
-        qmlUsed: true,
+        qmlUsed: false,
         reply:
           'ಪ್ರಾಥಮಿಕ 4-ಕ್ಯೂಬಿಟ್ ಪೆನ್ನಿಲೇನ್ VQC ಮಾದರಿಯು ಕೇವಲ 84 ಪ್ಯಾರಾಮೀಟರ್‌ಗಳೊಂದಿಗೆ n=207 ಟೊಮೆಟೊ ಎಲೆಗಳ ಪರೀಕ್ಷೆಯಲ್ಲಿ 97.10% ನಿಖರತೆ (0.9709 Macro-F1) ಸಾಧಿಸಿದೆ. ಇದು PCA-4 ಲಾಜಿಸ್ಟಿಕ್ (96.62%) ಮತ್ತು MLP (96.14%) ಕ್ಕಿಂತ ಉತ್ತಮವಾಗಿದೆ ಮತ್ತು ResNet18 (97.10%) ಗೆ ಸಮನಾಗಿದೆ (default.qubit ಸಿಮ್ಯುಲೇಶನ್).',
       };
@@ -87,14 +87,14 @@ function buildOfflineGroundedReply(query: string, targetLang: LockedLang): { rep
     if (isDisease) {
       return {
         topic: 'crop-advisory',
-        qmlUsed: true,
+        qmlUsed: false,
         reply:
           'ಆರಂಭಿಕ ಅಥವಾ ತಡವಾದ ಬ್ಲೈಟ್ ಲಕ್ಷಣ ಕಂಡುಬಂದರೆ, ಸೋಂಕಿತ ಕೆಳ ಎಲೆಗಳನ್ನು ತೆಗೆದುಹಾಕಿ, ಗಾಳಿಯ ಸಂಚಾರ ಹೆಚ್ಚಿಸಿ ಮತ್ತು ಮೇಲಿನಿಂದ ನೀರು ಸಿಂಪಡಿಸುವುದನ್ನು ತಪ್ಪಿಸಿ. ಯಾವುದೇ ರಾಸಾಯನಿಕ ಬಳಕೆಗೆ ಮುನ್ನ ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.',
       };
     }
     return {
       topic: 'general',
-      qmlUsed: true,
+      qmlUsed: false,
       reply:
         'ಕಣ್ಮಣಿ ಆಫ್‌ಲೈನ್ ಮೋಡ್‌ನಲ್ಲಿ ಸಕ್ರಿಯವಾಗಿದೆ. 4-ಕ್ಯೂಬಿಟ್ ಕ್ವಾಂಟಮ್ VQC (97.10%), ಗಜೆಬೊ ರೋವರ್ ಪಥ, ಟೊಮೆಟೊ ರೋಗ ನಿರ್ವಹಣೆ ಅಥವಾ ಹನಿ ನೀರಾವರಿ ಕುರಿತು ಕನ್ನಡದಲ್ಲಿ ಕೇಳಿ.',
     };
@@ -103,7 +103,7 @@ function buildOfflineGroundedReply(query: string, targetLang: LockedLang): { rep
   if (isQuantum) {
     return {
       topic: 'quantum-vqc',
-      qmlUsed: true,
+      qmlUsed: false,
       reply:
         'Kanmani runs a 4-qubit PennyLane Entangled Data-Re-Uploading VQC (4 layers, cyclic CNOT ring, 8 PauliZ observables, 84 trainable params) over train-fitted PCA(4) ResNet18 features. On n=207 held-out PlantVillage leaves it achieves 97.10% accuracy (0.9709 Macro-F1, 15.34 ms mean circuit latency), outperforming PCA-4 Logistic (96.62%) and PCA-4 MLP (96.14%) while matching full ResNet18 (97.10%) on default.qubit.',
     };
@@ -127,16 +127,16 @@ function buildOfflineGroundedReply(query: string, targetLang: LockedLang): { rep
   if (isDisease) {
     return {
       topic: 'crop-advisory',
-      qmlUsed: true,
+      qmlUsed: false,
       reply:
         'For suspected Tomato Early Blight or Late Blight, prune lower affected leaves, sanitize tools, improve row airflow, and avoid overhead irrigation. Kanmani provides research evidence only—confirm field diagnosis and any treatment with a local agronomist.',
     };
   }
   return {
     topic: 'general',
-    qmlUsed: true,
+    qmlUsed: false,
     reply:
-      'Kanmani Cloud Advisory is active (recorded v2.2 QML + Gazebo dataset). Ask about our 4-qubit PennyLane VQC (97.10%), Gazebo rover path, tomato blight practices, or drip irrigation in English or Kannada.',
+      'These are saved project notes, not a live AI diagnosis. Ask about our 4-qubit PennyLane VQC (97.10%), Gazebo rover path, tomato blight practices, or drip irrigation in English or Kannada.',
   };
 }
 
@@ -145,7 +145,7 @@ const QUICK_PROMPTS: Record<LockedLang, string[]> = {
     'How did the quantum model diagnose my tomato leaf?',
     'How should I treat Tomato Early Blight safely?',
     'What soil health and drip irrigation practices work best?',
-    'Where is the Gazebo rover right now?',
+    'How does the Gazebo rover follow its route?',
   ],
   kn: [
     'ಕ್ವಾಂಟಮ್ ಮತ್ತು ಕ್ಲಾಸಿಕಲ್ ಮಾದರಿ ಹೇಗೆ ರೋಗ ಪತ್ತೆಹಚ್ಚಿತು?',
@@ -158,6 +158,10 @@ const QUICK_PROMPTS: Record<LockedLang, string[]> = {
 const WAVE_BARS = [0.35, 0.7, 0.5, 0.95, 0.65, 1, 0.55, 0.85, 0.45, 0.9, 0.6, 0.8, 0.4, 0.72];
 
 export const KanmaniVoiceAssistant: React.FC = () => {
+  const reducedMotion = useReducedMotion();
+  const speechRun = useRef(0);
+  const requestBusy = useRef(false);
+  const [connectionNote, setConnectionNote] = useState(HAS_LIVE_BACKEND ? 'Live service available when connected' : 'Saved project notes · no live diagnosis');
   const [open, setOpen] = useState(false);
   const [lang, setLang] = useState<LockedLang>('en');
   const [voice, setVoice] = useState<VoiceGender>('FEMALE');
@@ -167,12 +171,12 @@ export const KanmaniVoiceAssistant: React.FC = () => {
   const [speaking, setSpeaking] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [ttsStatus, setTtsStatus] = useState('Neural TTS (kn-IN / en-IN) + Web Speech fallback');
+  const [ttsStatus, setTtsStatus] = useState('Choose Replay to hear a response');
   const [messages, setMessages] = useState<ChatItem[]>([
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Kanmani online. Ask any tomato farming, soil, irrigation, or Classical vs. Quantum diagnosis question in English or Kannada.',
+      text: 'Welcome to Kanmani. Ask about the project in English or Kannada. Without a live connection, answers use saved project notes and cannot diagnose a plant or report its current location.',
       lang: 'en',
       voice: 'FEMALE',
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -182,65 +186,134 @@ export const KanmaniVoiceAssistant: React.FC = () => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const recogRef = useRef<SpeechRecognitionLike | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const loadVoices = () => {
+      const list = window.speechSynthesis.getVoices();
+      if (list.length) voicesRef.current = list;
+    };
+    loadVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices);
+    };
+  }, []);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, open]);
 
-  const speakResponse = useCallback(
-    async (text: string, targetLang: LockedLang, targetVoice: VoiceGender) => {
-      setSpeaking(true);
-      if (HAS_LIVE_BACKEND) {
-        try {
-          const res = await apiFetch(`${API_BASE}/api/speak`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ schemaVersion: '1.0', text, lang: targetLang, voice: targetVoice }),
-          });
-          if (res.ok) {
-            const voiceId = res.headers.get('X-Kanmani-Voice') || `${targetLang}-${targetVoice}`;
-            const blob = await res.blob();
-            const url = URL.createObjectURL(blob);
-            setAudioUrl((prev) => {
-              if (prev) URL.revokeObjectURL(prev);
-              return url;
-            });
-            setTtsStatus(`Neural TTS · ${voiceId}`);
-            setTimeout(() => {
-              const el = audioRef.current;
-              if (!el) return;
-              el.onended = () => setSpeaking(false);
-              el.onerror = () => setSpeaking(false);
-              void el.play().catch(() => setSpeaking(false));
-            }, 50);
-            return;
-          }
-        } catch {
-          // Fall through to browser speechSynthesis
-        }
-      }
+  const stopSpeech = useCallback(() => {
+    speechRun.current += 1;
+    audioRef.current?.pause();
+    window.speechSynthesis?.cancel();
+    setSpeaking(false);
+  }, []);
 
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = targetLang === 'kn' ? 'kn-IN' : 'en-IN';
-        u.pitch = targetVoice === 'FEMALE' ? 1.12 : 0.85;
-        u.onend = () => setSpeaking(false);
-        u.onerror = () => setSpeaking(false);
-        setTtsStatus(`Web Speech fallback (${u.lang})`);
-        window.speechSynthesis.speak(u);
-      } else {
-        setTtsStatus('Text-only mode (SpeechSynthesis unavailable)');
+  useEffect(() => () => {
+    speechRun.current += 1;
+    recogRef.current?.stop();
+    audioRef.current?.pause();
+    window.speechSynthesis?.cancel();
+  }, []);
+  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+
+  const speakResponse = useCallback(async (text: string, targetLang: LockedLang, targetVoice: VoiceGender) => {
+    stopSpeech();
+    const run = speechRun.current;
+    setSpeaking(true);
+    const browserSpeech = () => {
+      if (run !== speechRun.current) return;
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        setTtsStatus('Audio is unavailable in this browser. Your answer is shown below.');
         setSpeaking(false);
+        return;
       }
-    },
-    []
-  );
+      const voices = window.speechSynthesis.getVoices().length
+        ? window.speechSynthesis.getVoices()
+        : voicesRef.current;
+      const langPrefix = targetLang === 'kn' ? 'kn' : 'en';
+      const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(langPrefix));
+      const indian = matching.filter((v) => v.lang.toLowerCase().includes('in'));
+      const pool = indian.length ? indian : matching;
+      const femaleRe = /female|sapna|neerja|zira|samantha|victoria|karen|veena|heera|kalpana|google.*female/i;
+      const maleRe = /male|gagan|prabhat|ravi|david|daniel|alex|rishi|google.*male/i;
+      const preferred =
+        pool.find((v) => (targetVoice === 'FEMALE' ? femaleRe.test(v.name) : maleRe.test(v.name))) ||
+        pool[0] ||
+        null;
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = targetLang === 'kn' ? 'kn-IN' : 'en-IN';
+      if (preferred) {
+        utterance.voice = preferred;
+      }
+      utterance.rate = 0.98;
+      utterance.pitch = targetVoice === 'FEMALE' ? 1.06 : 0.9;
+      utterance.onstart = () => {
+        if (run === speechRun.current) setSpeaking(true);
+      };
+      utterance.onend = () => {
+        if (run === speechRun.current) setSpeaking(false);
+      };
+      utterance.onerror = (event) => {
+        if (run !== speechRun.current) return;
+        setSpeaking(false);
+        if (event.error !== 'canceled' && event.error !== 'interrupted') {
+          setTtsStatus('Audio could not play on this device. Try Replay or read the response.');
+        }
+      };
+
+      setTtsStatus(
+        preferred
+          ? `Device voice: ${preferred.name} (${utterance.lang})`
+          : `Browser speech (${utterance.lang})`
+      );
+
+      // Delay speak slightly after cancel() to avoid Chromium's same-tick silent-drop bug
+      window.setTimeout(() => {
+        if (run !== speechRun.current) return;
+        try {
+          window.speechSynthesis.resume();
+          window.speechSynthesis.speak(utterance);
+        } catch {
+          setSpeaking(false);
+          setTtsStatus('Audio could not start. Click Replay to try again.');
+        }
+      }, 50);
+    };
+    if (HAS_LIVE_BACKEND) {
+      try {
+        const res = await apiFetch(`${API_BASE}/api/speak`, {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          signal: AbortSignal.timeout(8000),
+          body: JSON.stringify({schemaVersion:'1.0',text,lang:targetLang,voice:targetVoice}),
+        });
+        if (!res.ok || !res.headers.get('Content-Type')?.startsWith('audio/')) throw new Error('Audio unavailable');
+        const blob = await res.blob();
+        if (run !== speechRun.current) return;
+        const url = URL.createObjectURL(blob);
+        setAudioUrl(url);
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        audio.onended = () => {if(run === speechRun.current)setSpeaking(false);};
+        audio.onerror = browserSpeech;
+        setTtsStatus(`Service voice · ${targetLang} · ${targetVoice.toLowerCase()}`);
+        await audio.play();
+        return;
+      } catch { browserSpeech(); return; }
+    }
+    browserSpeech();
+  }, [stopSpeech]);
 
   const sendMessage = useCallback(
     async (rawText: string) => {
       const clean = rawText.trim();
-      if (!clean || busy) return;
+      if (!clean || requestBusy.current) return;
+      requestBusy.current = true;
+      stopSpeech();
       setInput('');
       setBusy(true);
       const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -251,6 +324,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
 
       if (!HAS_LIVE_BACKEND) {
         const local = buildOfflineGroundedReply(clean, lang);
+        setConnectionNote('Saved project notes · no live diagnosis');
         setMessages((prev) => [
           ...prev,
           {
@@ -268,6 +342,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
           void speakResponse(local.reply, lang, voice);
         }
         setBusy(false);
+        requestBusy.current = false;
         return;
       }
 
@@ -276,6 +351,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: clean, lang, voice }),
+          signal: AbortSignal.timeout(10000),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as {
@@ -284,6 +360,8 @@ export const KanmaniVoiceAssistant: React.FC = () => {
           topic: string;
           qmlContextUsed: boolean;
         };
+        if (typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('Empty response');
+        setConnectionNote('Live advisory response · verify field findings');
         setMessages((prev) => [
           ...prev,
           {
@@ -301,10 +379,8 @@ export const KanmaniVoiceAssistant: React.FC = () => {
           void speakResponse(data.spokenText || data.reply, lang, voice);
         }
       } catch {
-        const fallback =
-          lang === 'kn'
-            ? 'ಕಣ್ಮಣಿ ಬ್ಯಾಕೆಂಡ್ ಸೇವೆ (:8000) ತಾತ್ಕಾಲಿಕವಾಗಿ ಸಂಪರ್ಕದಲ್ಲಿಲ್ಲ. ದಯವಿಟ್ಟು FastAPI ಸೇವೆಯನ್ನು ಪರಿಶೀಲಿಸಿ.'
-            : 'Kanmani backend (:8000) is temporarily unreachable. Verify FastAPI is running on port 8000.';
+        const fallback = buildOfflineGroundedReply(clean, lang).reply;
+        setConnectionNote('Live service unavailable · showing saved project notes');
         setMessages((prev) => [
           ...prev,
           {
@@ -316,11 +392,15 @@ export const KanmaniVoiceAssistant: React.FC = () => {
             time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           },
         ]);
+        if (autoSpeak) {
+          void speakResponse(fallback, lang, voice);
+        }
       } finally {
+        requestBusy.current = false;
         setBusy(false);
       }
     },
-    [autoSpeak, busy, lang, speakResponse, voice]
+    [autoSpeak, lang, speakResponse, stopSpeech, voice]
   );
 
   const toggleMic = () => {
@@ -329,6 +409,8 @@ export const KanmaniVoiceAssistant: React.FC = () => {
       setListening(false);
       return;
     }
+    stopSpeech();
+    if (busy) return;
     const w = window as unknown as {
       SpeechRecognition?: new () => SpeechRecognitionLike;
       webkitSpeechRecognition?: new () => SpeechRecognitionLike;
@@ -355,48 +437,54 @@ export const KanmaniVoiceAssistant: React.FC = () => {
         void sendMessage(full);
       }
     };
-    recog.onerror = () => setListening(false);
+    recog.onerror = (event) => {
+      setListening(false);
+      const errors: Record<string,string> = {
+        'not-allowed':'Microphone permission was denied. Enable it in browser settings or type below.',
+        'audio-capture':'No microphone is available. Connect one or type below.',
+        'network':'Speech recognition could not connect. Please type your question.',
+        'no-speech':'No speech was detected. Try again or type below.',
+      };
+      setTtsStatus(errors[event.error] || 'Voice input stopped. You can type your question below.');
+    };
     recog.onend = () => setListening(false);
     recogRef.current = recog;
     setListening(true);
-    recog.start();
+    try { recog.start(); } catch { setListening(false); setTtsStatus('Microphone could not start. Please type your question.'); }
   };
 
-  const syncVoiceConfig = async (nextLang: LockedLang, nextVoice: VoiceGender) => {
+  const syncVoiceConfig = (nextLang: LockedLang, nextVoice: VoiceGender) => {
+    stopSpeech();
+    recogRef.current?.stop();
+    setListening(false);
     setLang(nextLang);
     setVoice(nextVoice);
-    try {
-      await apiFetch(`${API_BASE}/api/voice/config`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lang: nextLang, voice: nextVoice }),
-      });
-    } catch {
-      // Non-fatal
-    }
+    setTtsStatus('Language selected. Device voice availability varies.');
+    // Preferences belong to this conversation, not a global robot configuration endpoint.
   };
+  const closeAssistant = () => { stopSpeech(); recogRef.current?.stop(); setListening(false); setOpen(false); };
 
   return (
-    <div className="fixed bottom-5 right-5 z-50">
+    <div className="voice-shell fixed z-50">
       <AnimatePresence>
         {open && (
           <motion.section
             initial={{ opacity: 0, y: 18, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 14, scale: 0.96 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: reducedMotion ? 0 : 0.2 }}
             aria-label="Kanmani Conversational AI Voice Assistant"
-            className="mb-3 flex h-[560px] w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-lime-400/25 bg-[#09120D]/95 text-white shadow-glass backdrop-blur-2xl"
+            className="voice-panel mb-3 flex flex-col overflow-hidden rounded-3xl text-specimen-text"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-r from-emerald-950/90 to-[#0B1710] px-4 py-3">
+            <div className="flex items-center justify-between border-b border-white/10 bg-specimen-elevated px-4 py-3">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-lime-400 text-[#0A100C] font-bold">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-specimen-accent text-specimen-bg font-bold">
                   <Atom className="h-5 w-5" />
                 </span>
                 <div>
                   <div className="text-sm font-extrabold">
-                    Kanmani <span className="font-kannada text-lime-300">ಕಣ್ಮಣಿ</span>
+                    Kanmani <span className="font-kannada text-specimen-accent">ಕಣ್ಮಣಿ</span>
                   </div>
                   <div className="font-mono text-[10px] text-slate-400">
                     {lang === 'kn' ? 'LOCKED: ಕನ್ನಡ (kn)' : 'LOCKED: English (en)'} ·{' '}
@@ -407,15 +495,16 @@ export const KanmaniVoiceAssistant: React.FC = () => {
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setAutoSpeak((v) => !v)}
+                  onClick={() => { stopSpeech(); setAutoSpeak((v) => !v); }}
+                  aria-label={autoSpeak ? "Mute automatic speech" : "Enable automatic speech"}
                   title="Toggle auto voice playback"
                   className="rounded-full p-2 text-slate-300 hover:bg-white/10"
                 >
-                  {autoSpeak ? <Volume2 className="h-4 w-4 text-lime-300" /> : <VolumeX className="h-4 w-4" />}
+                  {autoSpeak ? <Volume2 className="h-4 w-4 text-specimen-accent" /> : <VolumeX className="h-4 w-4" />}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOpen(false)}
+                  onClick={closeAssistant}
                   aria-label="Close Kanmani Voice Assistant"
                   className="rounded-full p-2 text-slate-300 hover:bg-white/10"
                 >
@@ -431,7 +520,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
                   type="button"
                   onClick={() => void syncVoiceConfig('en', voice)}
                   className={`flex-1 rounded-full py-1 font-bold transition-colors ${
-                    lang === 'en' ? 'bg-lime-400 text-[#0A100C]' : 'text-slate-300'
+                    lang === 'en' ? 'bg-specimen-accent text-specimen-bg' : 'text-slate-300'
                   }`}
                 >
                   English
@@ -440,7 +529,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
                   type="button"
                   onClick={() => void syncVoiceConfig('kn', voice)}
                   className={`flex-1 rounded-full py-1 font-kannada font-bold transition-colors ${
-                    lang === 'kn' ? 'bg-lime-400 text-[#0A100C]' : 'text-slate-300'
+                    lang === 'kn' ? 'bg-specimen-accent text-specimen-bg' : 'text-slate-300'
                   }`}
                 >
                   ಕನ್ನಡ
@@ -451,7 +540,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
                   type="button"
                   onClick={() => void syncVoiceConfig(lang, 'FEMALE')}
                   className={`flex-1 rounded-full py-1 font-bold transition-colors ${
-                    voice === 'FEMALE' ? 'bg-emerald-400 text-[#0A100C]' : 'text-slate-300'
+                    voice === 'FEMALE' ? 'bg-specimen-accent text-specimen-bg' : 'text-slate-300'
                   }`}
                 >
                   Female
@@ -460,7 +549,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
                   type="button"
                   onClick={() => void syncVoiceConfig(lang, 'MALE')}
                   className={`flex-1 rounded-full py-1 font-bold transition-colors ${
-                    voice === 'MALE' ? 'bg-cyan-400 text-[#0A100C]' : 'text-slate-300'
+                    voice === 'MALE' ? 'bg-specimen-accent text-specimen-bg' : 'text-slate-300'
                   }`}
                 >
                   Male
@@ -469,21 +558,21 @@ export const KanmaniVoiceAssistant: React.FC = () => {
             </div>
 
             {/* Animated Real-Time Audio Waveform Visualizer */}
-            <div className="flex items-center justify-between border-b border-white/10 bg-[#060C09] px-4 py-2">
+            <div className="flex items-center justify-between border-b border-white/10 console-canvas px-4 py-2">
               <div className="flex h-7 items-center gap-1" aria-hidden="true">
                 {WAVE_BARS.map((amp, i) => (
                   <motion.span
                     key={i}
                     className={`w-1 rounded-full ${
-                      listening ? 'bg-emerald-400' : speaking ? 'bg-lime-400' : 'bg-slate-600'
+                      listening ? 'bg-specimen-accent' : speaking ? 'bg-specimen-accent' : 'bg-slate-600'
                     }`}
                     animate={
-                      listening || speaking
+                      (listening || speaking) && !reducedMotion
                         ? { height: [6, Math.round(amp * 24), 8, Math.round(amp * 18), 6] }
                         : { height: 5 }
                     }
                     transition={
-                      listening || speaking
+                      (listening || speaking) && !reducedMotion
                         ? { duration: 0.65 + (i % 4) * 0.12, repeat: Infinity, ease: 'easeInOut' }
                         : { duration: 0.2 }
                     }
@@ -491,18 +580,16 @@ export const KanmaniVoiceAssistant: React.FC = () => {
                 ))}
               </div>
               <span className="font-mono text-[10px] text-slate-400 truncate max-w-[190px]">
-                {listening ? 'LISTENING…' : speaking ? 'SPEAKING…' : ttsStatus}
+                {listening ? 'LISTENING…' : speaking ? 'SPEAKING…' : 'Ready to help'}
               </span>
             </div>
 
-            {audioUrl && (
-              <div className="border-b border-white/10 bg-black/30 px-3 py-1.5">
-                <audio ref={audioRef} src={audioUrl} controls className="h-8 w-full" />
-              </div>
-            )}
+            <p role="status" className="px-4 py-2 text-xs text-specimen-muted border-b border-specimen-border">{connectionNote}</p>
+            <p role="status" className="px-4 py-2 text-xs text-specimen-muted">{ttsStatus}</p>
+            {speaking && <button type="button" onClick={stopSpeech} className="text-specimen-accent">Stop audio</button>}
 
             {/* Chat Log */}
-            <div ref={scrollRef} className="flex-1 space-y-2.5 overflow-y-auto p-3.5 text-xs">
+            <div ref={scrollRef} role="log" aria-live="polite" className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3.5 text-xs">
               {messages.map((m) => (
                 <div
                   key={m.id}
@@ -511,7 +598,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
                   <div
                     className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 leading-relaxed ${
                       m.role === 'user'
-                        ? 'bg-lime-400 text-[#0A100C] font-medium'
+                        ? 'bg-specimen-accent text-specimen-bg font-medium'
                         : 'border border-white/10 bg-white/[0.06] text-slate-100'
                     } ${m.lang === 'kn' ? 'font-kannada' : ''}`}
                   >
@@ -524,7 +611,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void speakResponse(m.text, m.lang, voice)}
-                        className="text-lime-300 hover:underline"
+                        className="text-specimen-accent hover:underline"
                       >
                         Replay
                       </button>
@@ -533,8 +620,8 @@ export const KanmaniVoiceAssistant: React.FC = () => {
                 </div>
               ))}
               {busy && (
-                <div className="font-mono text-[11px] text-lime-300 animate-pulse">
-                  Kanmani reasoning with QML &amp; agronomy knowledge…
+                <div className="font-mono text-[11px] text-specimen-accent animate-pulse">
+                  Preparing your response…
                 </div>
               )}
             </div>
@@ -570,13 +657,14 @@ export const KanmaniVoiceAssistant: React.FC = () => {
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors ${
                   listening
                     ? 'bg-red-500 text-white animate-pulse'
-                    : 'border border-white/15 bg-white/10 text-lime-300 hover:bg-lime-400 hover:text-[#0A100C]'
+                    : 'border border-white/15 bg-white/10 text-specimen-accent hover:bg-specimen-accent hover:text-specimen-bg'
                 }`}
               >
                 {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
               </button>
               <input
                 type="text"
+                aria-label="Your question"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={
@@ -592,7 +680,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
                 type="submit"
                 disabled={busy || !input.trim()}
                 aria-label="Send message"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime-400 text-[#0A100C] disabled:opacity-40"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-specimen-accent text-specimen-bg disabled:opacity-40"
               >
                 <Send className="h-4 w-4" />
               </button>
@@ -606,14 +694,14 @@ export const KanmaniVoiceAssistant: React.FC = () => {
         whileHover={{ scale: 1.04 }}
         whileTap={{ scale: 0.96 }}
         type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2.5 rounded-full border border-lime-400/40 bg-gradient-to-r from-[#102619] to-[#173a25] px-4 py-3 text-xs font-bold text-white shadow-glass"
+        onClick={() => open ? closeAssistant() : setOpen(true)}
+        className="voice-launcher flex items-center gap-2.5 rounded-full px-4 py-3 text-xs font-bold"
       >
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-lime-400 text-[#0A100C]">
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-specimen-accent text-specimen-bg">
           <MessageSquare className="h-4 w-4" />
         </span>
         <span>
-          Kanmani <span className="font-kannada text-lime-300">ಕಣ್ಮಣಿ</span> Voice AI
+          Kanmani <span className="font-kannada text-specimen-accent">ಕಣ್ಮಣಿ</span> Voice AI
         </span>
       </motion.button>
     </div>
