@@ -47,6 +47,98 @@ interface SpeechRecognitionLike {
 }
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
+const IS_LOCAL_HOST =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+const HAS_LIVE_BACKEND = Boolean(API_BASE) || IS_LOCAL_HOST;
+
+function buildOfflineGroundedReply(query: string, targetLang: LockedLang): { reply: string; topic: string; qmlUsed: boolean } {
+  const q = query.toLowerCase();
+  const isQuantum = /quantum|qml|vqc|classical|resnet|qubit|accuracy|model|ಕ್ವಾಂಟಮ್|ಕ್ಲಾಸಿಕಲ್|ಮಾದರಿ/.test(q);
+  const isRover = /rover|gazebo|lidar|camp|where|status|path|ರೋವರ್|ಗಜೆಬೊ|ಸ್ಥಿತಿ/.test(q);
+  const isSoil = /soil|irrigat|water|drip|moisture|ಮಣ್ಣು|ನೀರಾವರಿ|ಹನಿ/.test(q);
+  const isDisease = /blight|spot|disease|treat|spray|leaf|ಬ್ಲೈಟ್|ರೋಗ|ಎಲೆ|ನಿಯಂತ್ರಣ/.test(q);
+
+  if (targetLang === 'kn') {
+    if (isQuantum) {
+      return {
+        topic: 'quantum-vqc',
+        qmlUsed: true,
+        reply:
+          'ಪ್ರಾಥಮಿಕ 4-ಕ್ಯೂಬಿಟ್ ಪೆನ್ನಿಲೇನ್ VQC ಮಾದರಿಯು ಕೇವಲ 84 ಪ್ಯಾರಾಮೀಟರ್‌ಗಳೊಂದಿಗೆ n=207 ಟೊಮೆಟೊ ಎಲೆಗಳ ಪರೀಕ್ಷೆಯಲ್ಲಿ 97.10% ನಿಖರತೆ (0.9709 Macro-F1) ಸಾಧಿಸಿದೆ. ಇದು PCA-4 ಲಾಜಿಸ್ಟಿಕ್ (96.62%) ಮತ್ತು MLP (96.14%) ಕ್ಕಿಂತ ಉತ್ತಮವಾಗಿದೆ ಮತ್ತು ResNet18 (97.10%) ಗೆ ಸಮನಾಗಿದೆ (default.qubit ಸಿಮ್ಯುಲೇಶನ್).',
+      };
+    }
+    if (isRover) {
+      return {
+        topic: 'gazebo-rover',
+        qmlUsed: false,
+        reply:
+          'ಕಣ್ಮಣಿ ರೋವರ್ ಗಜೆಬೊ ಹಾರ್ಮೋನಿಕ್ 8.15 ಸಿಮ್ಯುಲೇಶನ್‌ನಲ್ಲಿ 360° GPU LiDAR ಮತ್ತು A* ಪಥ ಯೋಜನೆಯೊಂದಿಗೆ ಬೇಸ್ ಕ್ಯಾಂಪ್ (-9.0m, 0.15m) ನಿಂದ T-01, T-02, T-03 ಸಾಲುಗಳನ್ನು ಪರಿಶೀಲಿಸುತ್ತದೆ. ಹಂತ 4 ಮಿಶ್ರಣಕ್ಕೆ ನಿರ್ವಾಹಕರ ಅನುಮೋದನೆ ಕಡ್ಡಾಯವಾಗಿದೆ.',
+      };
+    }
+    if (isSoil) {
+      return {
+        topic: 'soil-irrigation',
+        qmlUsed: false,
+        reply:
+          'ಟೊಮೆಟೊ ಬೆಳೆಗೆ ಹನಿ ನೀರಾವರಿ (drip irrigation) ಉತ್ತಮವಾಗಿದೆ ಏಕೆಂದರೆ ಎಲೆಗಳು ಒಣಗಿದಂತೆ ಉಳಿದು ಬ್ಲೈಟ್ ಹರಡುವಿಕೆ ಕಡಿಮೆಯಾಗುತ್ತದೆ. ಬೆಳಿಗ್ಗೆ ನೀರುಣಿಸಿ, ಮಣ್ಣಿನ ತೇವಾಂಶ ಸಮತೋಲನದಲ್ಲಿಡಿ ಮತ್ತು ಸಾವಯವ ಮಲ್ಚಿಂಗ್ ಬಳಸಿ.',
+      };
+    }
+    if (isDisease) {
+      return {
+        topic: 'crop-advisory',
+        qmlUsed: true,
+        reply:
+          'ಆರಂಭಿಕ ಅಥವಾ ತಡವಾದ ಬ್ಲೈಟ್ ಲಕ್ಷಣ ಕಂಡುಬಂದರೆ, ಸೋಂಕಿತ ಕೆಳ ಎಲೆಗಳನ್ನು ತೆಗೆದುಹಾಕಿ, ಗಾಳಿಯ ಸಂಚಾರ ಹೆಚ್ಚಿಸಿ ಮತ್ತು ಮೇಲಿನಿಂದ ನೀರು ಸಿಂಪಡಿಸುವುದನ್ನು ತಪ್ಪಿಸಿ. ಯಾವುದೇ ರಾಸಾಯನಿಕ ಬಳಕೆಗೆ ಮುನ್ನ ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.',
+      };
+    }
+    return {
+      topic: 'general',
+      qmlUsed: true,
+      reply:
+        'ಕಣ್ಮಣಿ ಆಫ್‌ಲೈನ್ ಮೋಡ್‌ನಲ್ಲಿ ಸಕ್ರಿಯವಾಗಿದೆ. 4-ಕ್ಯೂಬಿಟ್ ಕ್ವಾಂಟಮ್ VQC (97.10%), ಗಜೆಬೊ ರೋವರ್ ಪಥ, ಟೊಮೆಟೊ ರೋಗ ನಿರ್ವಹಣೆ ಅಥವಾ ಹನಿ ನೀರಾವರಿ ಕುರಿತು ಕನ್ನಡದಲ್ಲಿ ಕೇಳಿ.',
+    };
+  }
+
+  if (isQuantum) {
+    return {
+      topic: 'quantum-vqc',
+      qmlUsed: true,
+      reply:
+        'Kanmani runs a 4-qubit PennyLane Entangled Data-Re-Uploading VQC (4 layers, cyclic CNOT ring, 8 PauliZ observables, 84 trainable params) over train-fitted PCA(4) ResNet18 features. On n=207 held-out PlantVillage leaves it achieves 97.10% accuracy (0.9709 Macro-F1, 15.34 ms mean circuit latency), outperforming PCA-4 Logistic (96.62%) and PCA-4 MLP (96.14%) while matching full ResNet18 (97.10%) on default.qubit.',
+    };
+  }
+  if (isRover) {
+    return {
+      topic: 'gazebo-rover',
+      qmlUsed: false,
+      reply:
+        'In Gazebo Harmonic 8.15, the Kanmani rover navigates from Base Camp (-9.0m, 0.15m) around the unlisted crate at (-6m, -3m) using 360-degree GPU LiDAR and dynamic A* replanning to inspect T-01, T-02, and T-03. On Vercel, click Start Inspection to replay the recorded 220-frame Gazebo run with 32 synchronized /kanmani/camera frames.',
+    };
+  }
+  if (isSoil) {
+    return {
+      topic: 'soil-irrigation',
+      qmlUsed: false,
+      reply:
+        'For tomato plots, morning drip irrigation paired with organic mulching keeps foliage dry and lowers fungal blight pressure. Maintain well-drained loamy soil (pH 6.0–6.8) and avoid overhead watering late in the day.',
+    };
+  }
+  if (isDisease) {
+    return {
+      topic: 'crop-advisory',
+      qmlUsed: true,
+      reply:
+        'For suspected Tomato Early Blight or Late Blight, prune lower affected leaves, sanitize tools, improve row airflow, and avoid overhead irrigation. Kanmani provides research evidence only—confirm field diagnosis and any treatment with a local agronomist.',
+    };
+  }
+  return {
+    topic: 'general',
+    qmlUsed: true,
+    reply:
+      'Kanmani Cloud Advisory is active (recorded v2.2 QML + Gazebo dataset). Ask about our 4-qubit PennyLane VQC (97.10%), Gazebo rover path, tomato blight practices, or drip irrigation in English or Kannada.',
+  };
+}
 
 const QUICK_PROMPTS: Record<LockedLang, string[]> = {
   en: [
@@ -98,32 +190,34 @@ export const KanmaniVoiceAssistant: React.FC = () => {
   const speakResponse = useCallback(
     async (text: string, targetLang: LockedLang, targetVoice: VoiceGender) => {
       setSpeaking(true);
-      try {
-        const res = await apiFetch(`${API_BASE}/api/speak`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ schemaVersion: '1.0', text, lang: targetLang, voice: targetVoice }),
-        });
-        if (res.ok) {
-          const voiceId = res.headers.get('X-Kanmani-Voice') || `${targetLang}-${targetVoice}`;
-          const blob = await res.blob();
-          const url = URL.createObjectURL(blob);
-          setAudioUrl((prev) => {
-            if (prev) URL.revokeObjectURL(prev);
-            return url;
+      if (HAS_LIVE_BACKEND) {
+        try {
+          const res = await apiFetch(`${API_BASE}/api/speak`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ schemaVersion: '1.0', text, lang: targetLang, voice: targetVoice }),
           });
-          setTtsStatus(`Neural TTS · ${voiceId}`);
-          setTimeout(() => {
-            const el = audioRef.current;
-            if (!el) return;
-            el.onended = () => setSpeaking(false);
-            el.onerror = () => setSpeaking(false);
-            void el.play().catch(() => setSpeaking(false));
-          }, 50);
-          return;
+          if (res.ok) {
+            const voiceId = res.headers.get('X-Kanmani-Voice') || `${targetLang}-${targetVoice}`;
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            setAudioUrl((prev) => {
+              if (prev) URL.revokeObjectURL(prev);
+              return url;
+            });
+            setTtsStatus(`Neural TTS · ${voiceId}`);
+            setTimeout(() => {
+              const el = audioRef.current;
+              if (!el) return;
+              el.onended = () => setSpeaking(false);
+              el.onerror = () => setSpeaking(false);
+              void el.play().catch(() => setSpeaking(false));
+            }, 50);
+            return;
+          }
+        } catch {
+          // Fall through to browser speechSynthesis
         }
-      } catch {
-        // Fall through to browser speechSynthesis
       }
 
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -154,6 +248,28 @@ export const KanmaniVoiceAssistant: React.FC = () => {
         ...prev,
         { id: `u-${Date.now()}`, role: 'user', text: clean, lang, time: now },
       ]);
+
+      if (!HAS_LIVE_BACKEND) {
+        const local = buildOfflineGroundedReply(clean, lang);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            text: local.reply,
+            lang,
+            voice,
+            topic: local.topic,
+            qmlUsed: local.qmlUsed,
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          },
+        ]);
+        if (autoSpeak) {
+          void speakResponse(local.reply, lang, voice);
+        }
+        setBusy(false);
+        return;
+      }
 
       try {
         const res = await apiFetch(`${API_BASE}/api/kanmani/chat`, {
