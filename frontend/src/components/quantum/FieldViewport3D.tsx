@@ -289,11 +289,11 @@ export const FieldViewport3D: React.FC<FieldViewport3DProps> = ({
     window.addEventListener('resize', handleResize);
 
     let rafId = 0;
-    const clock = new THREE.Clock();
+    const startMs = performance.now();
 
     const animate = () => {
       rafId = window.requestAnimationFrame(animate);
-      const t = clock.getElapsedTime();
+      const t = (performance.now() - startMs) / 1000;
       const currRover = roverRef.current;
       const currPlants = plantsRef.current;
       const currSelected = selectedIdRef.current;
@@ -364,7 +364,7 @@ export const FieldViewport3D: React.FC<FieldViewport3DProps> = ({
       className="flex flex-col overflow-hidden rounded-2xl border border-emerald-500/25 bg-[#08100D] shadow-2xl"
     >
       {/* Persistent High-Contrast Viewport Header with STOP / PAUSE */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 bg-[#0B1511] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 console-panel px-4 py-3">
         <div className="flex items-center gap-3">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
             <Layers className="h-4 w-4" />
@@ -431,7 +431,7 @@ export const FieldViewport3D: React.FC<FieldViewport3DProps> = ({
       </div>
 
       {/* Viewport Body */}
-      <div className="relative min-h-[380px] sm:min-h-[430px] w-full bg-[#060b09]">
+      <div className="relative min-h-[380px] sm:min-h-[430px] w-full console-canvas">
         {systemState === 'LOADING' && (
           <div className="flex h-[420px] flex-col items-center justify-center gap-4 p-6 text-center">
             <div className="h-44 w-full max-w-lg animate-pulse rounded-2xl border border-cyan-500/30 bg-slate-900/80" />
@@ -477,7 +477,7 @@ export const FieldViewport3D: React.FC<FieldViewport3DProps> = ({
             {/* Accessible 2D SVG/DOM Tactical Crop Grid (Always available on toggle or WebGL fallback) */}
             {showFallback2D && (
               <div className="flex h-[420px] flex-col justify-between p-4 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/35 bg-[#091714] px-3.5 py-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/35 console-panel px-3.5 py-2 text-xs">
                   <span className="font-bold text-cyan-300">
                     Base Camp Dispensary ({BASE_CAMP_COORDS.x}, {BASE_CAMP_COORDS.z})
                   </span>
