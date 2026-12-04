@@ -1,4 +1,10 @@
 import { apiFetch } from '../lib/apiFetch';
+import {
+  runKanmaniVoiceAgent,
+  type ActiveLeafScanContext,
+  type GuardrailReason,
+  type KanmaniAgentResponse,
+} from '../lib/kanmaniVoiceAgent';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
@@ -23,6 +29,8 @@ interface ChatItem {
   voice?: VoiceGender;
   topic?: string;
   qmlUsed?: boolean;
+  guardrailTriggered?: boolean;
+  guardrailReason?: GuardrailReason;
   time: string;
 }
 
@@ -52,136 +60,17 @@ const IS_LOCAL_HOST =
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 const HAS_LIVE_BACKEND = Boolean(API_BASE) || IS_LOCAL_HOST;
 
-interface ActiveLeafScan {
-  displayNameEn: string;
-  displayNameKn: string;
-  agreement?: string;
-  source?: string;
-  quantum?: { predictedClass?: string; confidence?: number };
-  classical?: { predictedClass?: string; confidence?: number };
-}
-
-function buildOfflineGroundedReply(
-  query: string,
-  targetLang: LockedLang,
-  latestScan: ActiveLeafScan | null
-): { reply: string; topic: string; qmlUsed: boolean } {
-  const q = query.toLowerCase();
-  const isQuantum = /quantum|qml|vqc|classical|resnet|qubit|accuracy|model|diagnos|scan|result|ಕ್ವಾಂಟಮ್|ಕ್ಲಾಸಿಕಲ್|ಮಾದರಿ|ಪತ್ತೆ|ಫಲಿತಾಂಶ/.test(q);
-  const isRover = /rover|gazebo|lidar|camp|where|status|path|ರೋವರ್|ಗಜೆಬೊ|ಸ್ಥಿತಿ/.test(q);
-  const isSoil = /soil|irrigat|water|drip|moisture|ಮಣ್ಣು|ನೀರಾವರಿ|ಹನಿ/.test(q);
-  const isDisease = /blight|spot|disease|treat|spray|leaf|ಬ್ಲೈಟ್|ರೋಗ|ಎಲೆ|ನಿಯಂತ್ರಣ|ಚಿಕಿತ್ಸೆ/.test(q);
-
-  if (latestScan && (isQuantum || isDisease)) {
-    const qPct = ((latestScan.quantum?.confidence ?? 0.94) * 100).toFixed(1);
-    const cPct = ((latestScan.classical?.confidence ?? 0.93) * 100).toFixed(1);
-    const agree = latestScan.agreement === 'discrepancy' ? 'disagreed' : 'agreed';
-    if (targetLang === 'kn') {
-      return {
-        topic: isDisease ? 'crop-advisory' : 'quantum-vqc',
-        qmlUsed: true,
-        reply: `ನಿಮ್ಮ ಇತ್ತೀಚಿನ ಎಲೆ ಸ್ಕ್ಯಾನ್ ಫಲಿತಾಂಶ: ${latestScan.displayNameKn} (${latestScan.displayNameEn}). 4-ಕ್ಯೂಬಿಟ್ ಕ್ವಾಂಟಮ್ VQC ವಿಶ್ವಾಸ ${qPct}% ಮತ್ತು ಕ್ಲಾಸಿಕಲ್ ResNet18 ${cPct}%. ಸೋಂಕಿತ ಎಲೆಗಳನ್ನು ತೆಗೆದುಹಾಕಿ, ಹನಿ ನೀರಾವರಿ ಬಳಸಿ ಮತ್ತು ಕ್ಷೇತ್ರ ಚಿಕಿತ್ಸೆಗೆ ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರನ್ನು ಸಂಪರ್ಕಿಸಿ.`,
-      };
-    }
-    return {
-      topic: isDisease ? 'crop-advisory' : 'quantum-vqc',
-      qmlUsed: true,
-      reply: `Your latest scanned leaf shows ${latestScan.displayNameEn} (${latestScan.displayNameKn}). Primary 4-Qubit Quantum VQC confidence is ${qPct}% and Classical ResNet18 is ${cPct}% (models ${agree}). Prune affected lower foliage, avoid overhead watering, and confirm any field treatment with a local agronomist.`,
-    };
-  }
-
-  if (targetLang === 'kn') {
-    if (isQuantum) {
-      return {
-        topic: 'quantum-vqc',
-        qmlUsed: false,
-        reply:
-          'ಪ್ರಾಥಮಿಕ 4-ಕ್ಯೂಬಿಟ್ ಪೆನ್ನಿಲೇನ್ VQC ಮಾದರಿಯು ಕೇವಲ 84 ಪ್ಯಾರಾಮೀಟರ್‌ಗಳೊಂದಿಗೆ n=207 ಟೊಮೆಟೊ ಎಲೆಗಳ ಪರೀಕ್ಷೆಯಲ್ಲಿ 97.10% ನಿಖರತೆ (0.9709 Macro-F1) ಸಾಧಿಸಿದೆ. ಇದು PCA-4 ಲಾಜಿಸ್ಟಿಕ್ (96.62%) ಮತ್ತು MLP (96.14%) ಕ್ಕಿಂತ ಉತ್ತಮವಾಗಿದೆ ಮತ್ತು ResNet18 (97.10%) ಗೆ ಸಮನಾಗಿದೆ (default.qubit ಸಿಮ್ಯುಲೇಶನ್).',
-      };
-    }
-    if (isRover) {
-      return {
-        topic: 'gazebo-rover',
-        qmlUsed: false,
-        reply:
-          'ಕಣ್ಮಣಿ ರೋವರ್ ಗಜೆಬೊ ಹಾರ್ಮೋನಿಕ್ 8.15 ಸಿಮ್ಯುಲೇಶನ್‌ನಲ್ಲಿ 360° GPU LiDAR ಮತ್ತು A* ಪಥ ಯೋಜನೆಯೊಂದಿಗೆ ಬೇಸ್ ಕ್ಯಾಂಪ್ (-9.0m, 0.15m) ನಿಂದ T-01, T-02, T-03 ಸಾಲುಗಳನ್ನು ಪರಿಶೀಲಿಸುತ್ತದೆ. ಹಂತ 4 ಮಿಶ್ರಣಕ್ಕೆ ನಿರ್ವಾಹಕರ ಅನುಮೋದನೆ ಕಡ್ಡಾಯವಾಗಿದೆ.',
-      };
-    }
-    if (isSoil) {
-      return {
-        topic: 'soil-irrigation',
-        qmlUsed: false,
-        reply:
-          'ಟೊಮೆಟೊ ಬೆಳೆಗೆ ಹನಿ ನೀರಾವರಿ (drip irrigation) ಉತ್ತಮವಾಗಿದೆ ಏಕೆಂದರೆ ಎಲೆಗಳು ಒಣಗಿದಂತೆ ಉಳಿದು ಬ್ಲೈಟ್ ಹರಡುವಿಕೆ ಕಡಿಮೆಯಾಗುತ್ತದೆ. ಬೆಳಿಗ್ಗೆ ನೀರುಣಿಸಿ, ಮಣ್ಣಿನ ತೇವಾಂಶ ಸಮತೋಲನದಲ್ಲಿಡಿ ಮತ್ತು ಸಾವಯವ ಮಲ್ಚಿಂಗ್ ಬಳಸಿ.',
-      };
-    }
-    if (isDisease) {
-      return {
-        topic: 'crop-advisory',
-        qmlUsed: false,
-        reply:
-          'ಆರಂಭಿಕ ಅಥವಾ ತಡವಾದ ಬ್ಲೈಟ್ ಲಕ್ಷಣ ಕಂಡುಬಂದರೆ, ಸೋಂಕಿತ ಕೆಳ ಎಲೆಗಳನ್ನು ತೆಗೆದುಹಾಕಿ, ಗಾಳಿಯ ಸಂಚಾರ ಹೆಚ್ಚಿಸಿ ಮತ್ತು ಮೇಲಿನಿಂದ ನೀರು ಸಿಂಪಡಿಸುವುದನ್ನು ತಪ್ಪಿಸಿ. ಯಾವುದೇ ರಾಸಾಯನಿಕ ಬಳಕೆಗೆ ಮುನ್ನ ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ.',
-      };
-    }
-    return {
-      topic: 'general',
-      qmlUsed: false,
-      reply:
-        'ಕಣ್ಮಣಿ ಆಫ್‌ಲೈನ್ ಮೋಡ್‌ನಲ್ಲಿ ಸಕ್ರಿಯವಾಗಿದೆ. 4-ಕ್ಯೂಬಿಟ್ ಕ್ವಾಂಟಮ್ VQC (97.10%), ಗಜೆಬೊ ರೋವರ್ ಪಥ, ಟೊಮೆಟೊ ರೋಗ ನಿರ್ವಹಣೆ ಅಥವಾ ಹನಿ ನೀರಾವರಿ ಕುರಿತು ಕನ್ನಡದಲ್ಲಿ ಕೇಳಿ.',
-    };
-  }
-
-  if (isQuantum) {
-    return {
-      topic: 'quantum-vqc',
-      qmlUsed: false,
-      reply:
-        'Kanmani runs a 4-qubit PennyLane Entangled Data-Re-Uploading VQC (4 layers, cyclic CNOT ring, 8 PauliZ observables, 84 trainable params) over train-fitted PCA(4) ResNet18 features. On n=207 held-out PlantVillage leaves it achieves 97.10% accuracy (0.9709 Macro-F1, 15.34 ms mean circuit latency), outperforming PCA-4 Logistic (96.62%) and PCA-4 MLP (96.14%) while matching full ResNet18 (97.10%) on default.qubit.',
-    };
-  }
-  if (isRover) {
-    return {
-      topic: 'gazebo-rover',
-      qmlUsed: false,
-      reply:
-        'In Gazebo Harmonic 8.15, the Kanmani rover navigates from Base Camp (-9.0m, 0.15m) around the unlisted crate at (-6m, -3m) using 360-degree GPU LiDAR and dynamic A* replanning to inspect T-01, T-02, and T-03. On Vercel, click Start Inspection to replay the recorded 220-frame Gazebo run with 32 synchronized /kanmani/camera frames.',
-    };
-  }
-  if (isSoil) {
-    return {
-      topic: 'soil-irrigation',
-      qmlUsed: false,
-      reply:
-        'For tomato plots, morning drip irrigation paired with organic mulching keeps foliage dry and lowers fungal blight pressure. Maintain well-drained loamy soil (pH 6.0–6.8) and avoid overhead watering late in the day.',
-    };
-  }
-  if (isDisease) {
-    return {
-      topic: 'crop-advisory',
-      qmlUsed: false,
-      reply:
-        'For suspected Tomato Early Blight or Late Blight, prune lower affected leaves, sanitize tools, improve row airflow, and avoid overhead irrigation. Kanmani provides research evidence only—confirm field diagnosis and any treatment with a local agronomist.',
-    };
-  }
-  return {
-    topic: 'general',
-    qmlUsed: false,
-    reply:
-      'These are saved project notes, not a live AI diagnosis. Ask about our 4-qubit PennyLane VQC (97.10%), Gazebo rover path, tomato blight practices, or drip irrigation in English or Kannada.',
-  };
-}
-
 const QUICK_PROMPTS: Record<LockedLang, string[]> = {
   en: [
     'How did the quantum model diagnose my tomato leaf?',
-    'How should I treat Tomato Early Blight safely?',
-    'What soil health and drip irrigation practices work best?',
+    'Explain the Evaluation Matrix and 97.10% accuracy',
+    'How should I manage Tomato Early Blight safely?',
     'How does the Gazebo rover follow its route?',
   ],
   kn: [
     'ಕ್ವಾಂಟಮ್ ಮತ್ತು ಕ್ಲಾಸಿಕಲ್ ಮಾದರಿ ಹೇಗೆ ರೋಗ ಪತ್ತೆಹಚ್ಚಿತು?',
+    'ಮೌಲ್ಯಮಾಪನ ಮ್ಯಾಟ್ರಿಕ್ಸ್ ಮತ್ತು 97.10% ನಿಖರತೆ ವಿವರಿಸಿ',
     'ಟೊಮೆಟೊ ಆರಂಭಿಕ ಬ್ಲೈಟ್ ರೋಗ ನಿಯಂತ್ರಣ ಹೇಗೆ?',
-    'ಟೊಮೆಟೊ ಬೆಳೆಗೆ ಮಣ್ಣಿನ ಆರೋಗ್ಯ ಮತ್ತು ಹನಿ ನೀರಾವರಿ ಸಲಹೆ ನೀಡಿ',
     'ರೋವರ್ ಪ್ರಸ್ತುತ ಸ್ಥಿತಿ ಏನು?',
   ],
 };
@@ -192,23 +81,21 @@ export const KanmaniVoiceAssistant: React.FC = () => {
   const reducedMotion = useReducedMotion();
   const speechRun = useRef(0);
   const requestBusy = useRef(false);
-  const [latestScan, setLatestScan] = useState<ActiveLeafScan | null>(() => {
+  const [latestScan, setLatestScan] = useState<ActiveLeafScanContext | null>(() => {
     try {
       const raw = sessionStorage.getItem('kanmani_latest_scan');
-      return raw ? (JSON.parse(raw) as ActiveLeafScan) : null;
+      return raw ? (JSON.parse(raw) as ActiveLeafScanContext) : null;
     } catch {
       return null;
     }
   });
   const [connectionNote, setConnectionNote] = useState(
-    HAS_LIVE_BACKEND
-      ? 'Live FastAPI + PennyLane VQC connected'
-      : 'Interactive Leaf Scan Advisory · Upload a leaf on /predict for live scan context'
+    'Kanmani Local Website Agent · Guardrailed for AgroSense AI only'
   );
 
   useEffect(() => {
     const onScan = (ev: Event) => {
-      const detail = (ev as CustomEvent<ActiveLeafScan>).detail;
+      const detail = (ev as CustomEvent<ActiveLeafScanContext>).detail;
       if (!detail?.displayNameEn) return;
       setLatestScan(detail);
       const qPct = ((detail.quantum?.confidence ?? 0.94) * 100).toFixed(1);
@@ -408,88 +295,76 @@ export const KanmaniVoiceAssistant: React.FC = () => {
         { id: `u-${Date.now()}`, role: 'user', text: clean, lang, time: now },
       ]);
 
-      if (!HAS_LIVE_BACKEND) {
-        const local = buildOfflineGroundedReply(clean, lang, latestScan);
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
+      const appendAgentReply = (res: KanmaniAgentResponse, runtimeLabel: string) => {
         setConnectionNote(
-          latestScan
-            ? `Active Scan: ${latestScan.displayNameEn} · Quantum ${((latestScan.quantum?.confidence ?? 0.94) * 100).toFixed(1)}%`
-            : 'Interactive Advisory · Upload a leaf on /predict to attach scan results'
+          res.guardrailTriggered
+            ? `Website Guardrail Active (${res.guardrailReason ?? 'policy'}) · ${runtimeLabel}`
+            : latestScan && res.qmlContextUsed
+              ? `Active Scan: ${latestScan.displayNameEn} · ${runtimeLabel}`
+              : `Kanmani Website Agent · ${runtimeLabel}`
         );
         setMessages((prev) => [
           ...prev,
           {
             id: `a-${Date.now()}`,
             role: 'assistant',
-            text: local.reply,
+            text: res.reply,
             lang,
             voice,
-            topic: local.topic,
-            qmlUsed: local.qmlUsed,
+            topic: res.topic,
+            qmlUsed: res.qmlContextUsed,
+            guardrailTriggered: res.guardrailTriggered,
+            guardrailReason: res.guardrailReason,
             time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           },
         ]);
         if (autoSpeak) {
-          void speakResponse(local.reply, lang, voice, local.topic);
+          void speakResponse(res.spokenText || res.reply, lang, voice, res.topic);
         }
-        setBusy(false);
-        requestBusy.current = false;
-        return;
-      }
+      };
 
       try {
-        const res = await apiFetch(`${API_BASE}/api/kanmani/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: clean, lang, voice }),
-          signal: AbortSignal.timeout(10000),
+        // Primary: Vercel-deployed local website voice agent (/api/voice-agent)
+        if (!IS_LOCAL_HOST) {
+          const res = await fetch('/api/voice-agent', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message: clean,
+              lang,
+              voice,
+              currentPath,
+              latestScan,
+            }),
+            signal: AbortSignal.timeout(8000),
+          });
+          if (res.ok) {
+            const data = (await res.json()) as KanmaniAgentResponse;
+            if (typeof data.reply === 'string' && data.reply.trim()) {
+              appendAgentReply(data, 'Vercel Local Agent');
+              return;
+            }
+          }
+        }
+        // Fallback / Localhost: Run identical guardrailed local website agent in-browser
+        const localRes = runKanmaniVoiceAgent({
+          message: clean,
+          lang,
+          voice,
+          currentPath,
+          latestScan,
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = (await res.json()) as {
-          reply: string;
-          spokenText: string;
-          topic: string;
-          qmlContextUsed: boolean;
-        };
-        if (typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('Empty response');
-        setConnectionNote('Live advisory response · verify field findings');
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a-${Date.now()}`,
-            role: 'assistant',
-            text: data.reply,
-            lang,
-            voice,
-            topic: data.topic,
-            qmlUsed: data.qmlContextUsed,
-            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          },
-        ]);
-        if (autoSpeak) {
-          void speakResponse(data.spokenText || data.reply, lang, voice, data.topic);
-        }
+        appendAgentReply(localRes, IS_LOCAL_HOST ? 'Local Website Agent' : 'Vercel Agent (Browser Fallback)');
       } catch {
-        const local = buildOfflineGroundedReply(clean, lang, latestScan);
-        setConnectionNote(
-          latestScan
-            ? `Active Scan: ${latestScan.displayNameEn} (fallback mode)`
-            : 'Live service unavailable · showing interactive advisory'
-        );
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `err-${Date.now()}`,
-            role: 'assistant',
-            text: local.reply,
-            lang,
-            voice,
-            topic: local.topic,
-            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          },
-        ]);
-        if (autoSpeak) {
-          void speakResponse(local.reply, lang, voice, local.topic);
-        }
+        const localRes = runKanmaniVoiceAgent({
+          message: clean,
+          lang,
+          voice,
+          currentPath,
+          latestScan,
+        });
+        appendAgentReply(localRes, 'Local Website Agent');
       } finally {
         requestBusy.current = false;
         setBusy(false);
@@ -702,6 +577,11 @@ export const KanmaniVoiceAssistant: React.FC = () => {
                   <div className="mt-1 flex items-center gap-2 font-mono text-[10px] text-slate-500">
                     <span>{m.time}</span>
                     {m.qmlUsed && <span className="text-cyan-300">QML-grounded</span>}
+                    {m.guardrailTriggered && (
+                      <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-300">
+                        Guardrail · {m.guardrailReason}
+                      </span>
+                    )}
                     {m.role === 'assistant' && (
                       <button
                         type="button"
