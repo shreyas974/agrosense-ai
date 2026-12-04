@@ -10,7 +10,7 @@ export const PredictPage: React.FC = () => {
   return (
     <div
       className={`min-h-[calc(100vh-64px)] transition-colors ${
-        isLight ? 'bg-[#F7F3EB] text-[#14532D]' : 'bg-[#0A100C] text-white'
+        isLight ? 'bg-surface text-[#14532D]' : 'bg-[#0A100C] text-white'
       }`}
     >
       <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
@@ -21,10 +21,10 @@ export const PredictPage: React.FC = () => {
             </span>
             <div>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                Kanmani Quantum Disease &amp; Agronomic Lab
+                Kanmani Quantum Leaf Pathology Lab
               </h1>
               <p className="text-xs sm:text-sm opacity-70">
-                Primary 4-Qubit PennyLane Quantum VQC Leaf Pathology + Crop, Soil &amp; Yield Suite
+                Primary 4-Qubit PennyLane Quantum VQC vs. Classical ResNet18 Visual Diagnostics
               </p>
             </div>
           </div>
