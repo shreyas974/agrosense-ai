@@ -180,3 +180,14 @@
     transform: none;
   }
 }
+
+/* Mobile navigation uses a native modal for focus trapping and Escape handling. */
+.mobile-navigation { position: fixed; inset: 0; margin: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; border: 0; color: var(--text-primary); background: var(--bg-canvas); padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); }
+.mobile-navigation[open] { display: flex; flex-direction: column; }
+.mobile-navigation nav a { min-height: 52px; font-size: clamp(1.2rem, 5vw, 1.7rem); line-height: 1.35; }
+:focus-visible { outline: 3px solid var(--accent-primary); outline-offset: 4px; }
+:where(input, textarea, select) { max-width: 100%; }
+:where(p, dd) { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

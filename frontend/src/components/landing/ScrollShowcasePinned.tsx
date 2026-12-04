@@ -34,6 +34,15 @@ const STEPS = [
 export const ScrollShowcasePinned: React.FC<ScrollShowcasePinnedProps> = ({ stats }) => {
   const sectionRef = useRef<HTMLElement | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const timelineRef = useRef<gsap.core.Timeline | null>(null);
+  const selectStep = (index: number) => {
+    setActiveIndex(index);
+    const trigger = timelineRef.current?.scrollTrigger;
+    if (trigger) {
+      const progress = [0, .5, .95][index];
+      window.scrollTo({top:trigger.start + (trigger.end-trigger.start)*progress, behavior:'instant'});
+    }
+  };
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -77,6 +86,7 @@ export const ScrollShowcasePinned: React.FC<ScrollShowcasePinnedProps> = ({ stat
           },
         });
 
+        timelineRef.current = tl;
         tl.to(panels[0], { autoAlpha: 0, yPercent: -6, clipPath: 'inset(0% 0% 12% 0% round 24px)', ease: 'none', duration: 0.45 }, 0.3)
           .to(nodes[0], { opacity: 0.55, scale: 0.985, ease: 'none', duration: 0.3 }, 0.3)
           .to(connectors[1], { strokeDashoffset: 0, ease: 'none', duration: 0.55 }, 0.28)
@@ -90,7 +100,7 @@ export const ScrollShowcasePinned: React.FC<ScrollShowcasePinnedProps> = ({ stat
           .to({}, { duration: 0.42 });
       }, sectionRef);
 
-      return () => ctx.revert();
+      return () => { timelineRef.current = null; ctx.revert(); };
     });
 
     mm.add('(max-width: 1023px), (prefers-reduced-motion: reduce)', () => {
@@ -120,7 +130,7 @@ export const ScrollShowcasePinned: React.FC<ScrollShowcasePinnedProps> = ({ stat
           </h2>
         </div>
         <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-1.5 font-mono text-xs font-medium text-[var(--text-secondary)]">
-          {STEPS[activeIndex].stepNum} of 3 — scroll to advance
+          {STEPS[activeIndex].stepNum} of 3 — select a step or scroll
         </span>
       </div>
 
@@ -134,7 +144,8 @@ export const ScrollShowcasePinned: React.FC<ScrollShowcasePinnedProps> = ({ stat
               <button
                 key={step.stepNum}
                 type="button"
-                onClick={() => setActiveIndex(idx)}
+                onClick={() => selectStep(idx)}
+                aria-pressed={activeIndex === idx}
                 className={`timeline-node w-full rounded-2xl border p-5 text-left transition-colors ${
                   isActive
                     ? 'border-[var(--accent-primary)] bg-[var(--bg-surface)] shadow-[0_14px_34px_color-mix(in_srgb,var(--text-primary)_8%,transparent)]'

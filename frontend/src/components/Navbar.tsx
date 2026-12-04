@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import gsap from 'gsap';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowUpRight,
@@ -31,6 +32,28 @@ export const AppNavbar: React.FC = () => {
   const { theme, toggleTheme, apiOnline, openDrawer } = useAgro();
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuRef = useRef<HTMLDialogElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => { setMobileOpen(false); }, [location.pathname]);
+  useEffect(() => {
+    const menu = menuRef.current;
+    if (!menu || !mobileOpen) return;
+    menu.showModal();
+    const oldOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const media = gsap.matchMedia();
+    media.add('(prefers-reduced-motion: no-preference)', () => {
+      const context = gsap.context(() => {
+        gsap.fromTo(menu, {opacity:0}, {opacity:1,duration:.2});
+        gsap.fromTo(menu.querySelectorAll('nav a'), {y:18,opacity:0}, {y:0,opacity:1,stagger:.045,duration:.35,ease:'power3.out'});
+      }, menu);
+      return () => context.revert();
+    });
+    const desktop=window.matchMedia('(min-width: 1024px)');
+    const resize=()=>{if(desktop.matches)setMobileOpen(false);};
+    desktop.addEventListener('change',resize);
+    return () => {desktop.removeEventListener('change',resize);media.revert();document.body.style.overflow=oldOverflow;menu.close();menuTrigger.current?.focus();};
+  }, [mobileOpen]);
 
   const isLogin = location.pathname === '/login';
   if (isLogin) return null;
@@ -57,7 +80,7 @@ export const AppNavbar: React.FC = () => {
             </span>
           </Link>
 
-          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1">
+          <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1">
             {EDITORIAL_LINKS.map((item) => {
               const active =
                 location.pathname === item.path ||
@@ -78,7 +101,7 @@ export const AppNavbar: React.FC = () => {
             })}
           </nav>
 
-          <div className="hidden md:flex items-center gap-2.5">
+          <div className="hidden lg:flex items-center gap-2.5">
             <Link
               to={user ? '/predict' : '/login'}
               className="rounded-full border border-border-subtle bg-surface px-4 py-2 font-display text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
@@ -98,17 +121,20 @@ export const AppNavbar: React.FC = () => {
 
           <button
             type="button"
+            ref={menuTrigger}
+            aria-controls="mobile-navigation"
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((v) => !v)}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border-subtle bg-surface text-ink md:hidden"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border-subtle bg-surface text-ink lg:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
 
         {mobileOpen && (
-          <div className="border-t border-border-subtle bg-canvas px-4 py-4 md:hidden">
+          <dialog ref={menuRef} id="mobile-navigation" aria-label="Mobile navigation" onCancel={() => setMobileOpen(false)} className="mobile-navigation lg:hidden">
+            <div className="flex items-center justify-between pb-8"><span className="font-display text-xl font-bold">Explore Kanmani</span><button type="button" aria-label="Close navigation menu" onClick={() => setMobileOpen(false)} className="flex h-11 w-11 items-center justify-center rounded-full border border-border-subtle"><X className="h-5 w-5" /></button></div>
             <nav className="flex flex-col gap-1.5">
               {EDITORIAL_LINKS.map((item) => {
                 const active = location.pathname === item.path;
@@ -133,7 +159,8 @@ export const AppNavbar: React.FC = () => {
                 Open 3D Gazebo Twin <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </nav>
-          </div>
+            <p className="mt-auto pt-8 text-sm text-[var(--text-secondary)]">Agricultural robotics research. Built for a closer look.</p>
+          </dialog>
         )}
       </header>
     );

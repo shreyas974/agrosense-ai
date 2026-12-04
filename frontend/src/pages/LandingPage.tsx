@@ -48,9 +48,10 @@ export const LandingPage: React.FC = () => {
             0.14
           )
           .from('.hero-copy', { y: 18, autoAlpha: 0, duration: 0.65, ease: 'power3.out' }, 0.45)
-          .from(
+          .fromTo(
             '.hero-cta',
-            { y: 16, autoAlpha: 0, scale: 0.97, duration: 0.55, stagger: 0.08, ease: 'back.out(1.3)' },
+            { y: 12 },
+            { y: 0, autoAlpha: 1, duration: 0.45, stagger: 0.06, ease: 'power3.out', clearProps: 'transform,opacity,visibility' },
             0.55
           )
           .from(
@@ -159,7 +160,7 @@ export const LandingPage: React.FC = () => {
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
               <Link
                 to={user ? '/kanmani-rover' : '/login'}
-                className="hero-cta group inline-flex items-center gap-3 rounded-full bg-[var(--accent-primary)] py-2.5 pl-6 pr-2.5 font-display text-sm font-semibold text-[var(--accent-contrast)] transition-all hover:scale-[1.02] hover:bg-[var(--accent-hover)] active:scale-[0.98]"
+                className="hero-cta group inline-flex items-center gap-3 rounded-full bg-[var(--accent-primary)] py-2.5 pl-6 pr-2.5 font-display text-sm font-semibold text-[var(--accent-contrast)] transition-colors hover:scale-[1.02] hover:bg-[var(--accent-hover)] active:scale-[0.98]"
               >
                 <span>Enter the field lab</span>
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent-contrast)]/15 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
