@@ -602,7 +602,7 @@ export const KanmaniRoverPage: React.FC = () => {
           const [qEn, qKn] = labels[qTop[0]] || ['Tomato Healthy', 'ಆರೋಗ್ಯಕರ ಟೊಮೆಟೊ ಎಲೆ'];
           const [cEn, cKn] = labels[cTop[0]] || ['Tomato Healthy', 'ಆರೋಗ್ಯಕರ ಟೊಮೆಟೊ ಎಲೆ'];
           const elapsedMs = Number(Math.max(14, performance.now() - t0).toFixed(1));
-          setLivePred({
+          const offlinePred: LivePred = {
             sampleId: file.name,
             predictedClass: qTop[0],
             displayNameEn: qEn,
@@ -625,7 +625,14 @@ export const KanmaniRoverPage: React.FC = () => {
               confidence: cTop[1],
               latencyMs: Number((elapsedMs * 0.85).toFixed(1)),
             },
-          });
+          };
+          setLivePred(offlinePred);
+          try {
+            sessionStorage.setItem('kanmani_latest_scan', JSON.stringify(offlinePred));
+            window.dispatchEvent(new CustomEvent('kanmani:scan-result', { detail: offlinePred }));
+          } catch {
+            // ignore storage errors
+          }
         } finally {
           URL.revokeObjectURL(imgUrl);
         }

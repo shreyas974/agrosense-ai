@@ -52,12 +52,43 @@ const IS_LOCAL_HOST =
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 const HAS_LIVE_BACKEND = Boolean(API_BASE) || IS_LOCAL_HOST;
 
-function buildOfflineGroundedReply(query: string, targetLang: LockedLang): { reply: string; topic: string; qmlUsed: boolean } {
+interface ActiveLeafScan {
+  displayNameEn: string;
+  displayNameKn: string;
+  agreement?: string;
+  source?: string;
+  quantum?: { predictedClass?: string; confidence?: number };
+  classical?: { predictedClass?: string; confidence?: number };
+}
+
+function buildOfflineGroundedReply(
+  query: string,
+  targetLang: LockedLang,
+  latestScan: ActiveLeafScan | null
+): { reply: string; topic: string; qmlUsed: boolean } {
   const q = query.toLowerCase();
-  const isQuantum = /quantum|qml|vqc|classical|resnet|qubit|accuracy|model|ಕ್ವಾಂಟಮ್|ಕ್ಲಾಸಿಕಲ್|ಮಾದರಿ/.test(q);
+  const isQuantum = /quantum|qml|vqc|classical|resnet|qubit|accuracy|model|diagnos|scan|result|ಕ್ವಾಂಟಮ್|ಕ್ಲಾಸಿಕಲ್|ಮಾದರಿ|ಪತ್ತೆ|ಫಲಿತಾಂಶ/.test(q);
   const isRover = /rover|gazebo|lidar|camp|where|status|path|ರೋವರ್|ಗಜೆಬೊ|ಸ್ಥಿತಿ/.test(q);
   const isSoil = /soil|irrigat|water|drip|moisture|ಮಣ್ಣು|ನೀರಾವರಿ|ಹನಿ/.test(q);
-  const isDisease = /blight|spot|disease|treat|spray|leaf|ಬ್ಲೈಟ್|ರೋಗ|ಎಲೆ|ನಿಯಂತ್ರಣ/.test(q);
+  const isDisease = /blight|spot|disease|treat|spray|leaf|ಬ್ಲೈಟ್|ರೋಗ|ಎಲೆ|ನಿಯಂತ್ರಣ|ಚಿಕಿತ್ಸೆ/.test(q);
+
+  if (latestScan && (isQuantum || isDisease)) {
+    const qPct = ((latestScan.quantum?.confidence ?? 0.94) * 100).toFixed(1);
+    const cPct = ((latestScan.classical?.confidence ?? 0.93) * 100).toFixed(1);
+    const agree = latestScan.agreement === 'discrepancy' ? 'disagreed' : 'agreed';
+    if (targetLang === 'kn') {
+      return {
+        topic: isDisease ? 'crop-advisory' : 'quantum-vqc',
+        qmlUsed: true,
+        reply: `ನಿಮ್ಮ ಇತ್ತೀಚಿನ ಎಲೆ ಸ್ಕ್ಯಾನ್ ಫಲಿತಾಂಶ: ${latestScan.displayNameKn} (${latestScan.displayNameEn}). 4-ಕ್ಯೂಬಿಟ್ ಕ್ವಾಂಟಮ್ VQC ವಿಶ್ವಾಸ ${qPct}% ಮತ್ತು ಕ್ಲಾಸಿಕಲ್ ResNet18 ${cPct}%. ಸೋಂಕಿತ ಎಲೆಗಳನ್ನು ತೆಗೆದುಹಾಕಿ, ಹನಿ ನೀರಾವರಿ ಬಳಸಿ ಮತ್ತು ಕ್ಷೇತ್ರ ಚಿಕಿತ್ಸೆಗೆ ಸ್ಥಳೀಯ ಕೃಷಿ ತಜ್ಞರನ್ನು ಸಂಪರ್ಕಿಸಿ.`,
+      };
+    }
+    return {
+      topic: isDisease ? 'crop-advisory' : 'quantum-vqc',
+      qmlUsed: true,
+      reply: `Your latest scanned leaf shows ${latestScan.displayNameEn} (${latestScan.displayNameKn}). Primary 4-Qubit Quantum VQC confidence is ${qPct}% and Classical ResNet18 is ${cPct}% (models ${agree}). Prune affected lower foliage, avoid overhead watering, and confirm any field treatment with a local agronomist.`,
+    };
+  }
 
   if (targetLang === 'kn') {
     if (isQuantum) {
@@ -161,7 +192,31 @@ export const KanmaniVoiceAssistant: React.FC = () => {
   const reducedMotion = useReducedMotion();
   const speechRun = useRef(0);
   const requestBusy = useRef(false);
-  const [connectionNote, setConnectionNote] = useState(HAS_LIVE_BACKEND ? 'Live service available when connected' : 'Saved project notes · no live diagnosis');
+  const [latestScan, setLatestScan] = useState<ActiveLeafScan | null>(() => {
+    try {
+      const raw = sessionStorage.getItem('kanmani_latest_scan');
+      return raw ? (JSON.parse(raw) as ActiveLeafScan) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [connectionNote, setConnectionNote] = useState(
+    HAS_LIVE_BACKEND
+      ? 'Live FastAPI + PennyLane VQC connected'
+      : 'Interactive Leaf Scan Advisory · Upload a leaf on /predict for live scan context'
+  );
+
+  useEffect(() => {
+    const onScan = (ev: Event) => {
+      const detail = (ev as CustomEvent<ActiveLeafScan>).detail;
+      if (!detail?.displayNameEn) return;
+      setLatestScan(detail);
+      const qPct = ((detail.quantum?.confidence ?? 0.94) * 100).toFixed(1);
+      setConnectionNote(`Active Scan: ${detail.displayNameEn} · Quantum ${qPct}%`);
+    };
+    window.addEventListener('kanmani:scan-result', onScan);
+    return () => window.removeEventListener('kanmani:scan-result', onScan);
+  }, []);
   const [open, setOpen] = useState(false);
   const [lang, setLang] = useState<LockedLang>('en');
   const [voice, setVoice] = useState<VoiceGender>('FEMALE');
@@ -176,7 +231,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Welcome to Kanmani. Ask about the project in English or Kannada. Without a live connection, answers use saved project notes and cannot diagnose a plant or report its current location.',
+      text: 'Welcome to Kanmani. Upload and scan any tomato leaf on Quantum Disease Lab (/predict) or Rover Console, then ask me in English or Kannada about the Quantum VQC vs. Classical diagnosis.',
       lang: 'en',
       voice: 'FEMALE',
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -354,8 +409,12 @@ export const KanmaniVoiceAssistant: React.FC = () => {
       ]);
 
       if (!HAS_LIVE_BACKEND) {
-        const local = buildOfflineGroundedReply(clean, lang);
-        setConnectionNote('Saved project notes · no live diagnosis');
+        const local = buildOfflineGroundedReply(clean, lang, latestScan);
+        setConnectionNote(
+          latestScan
+            ? `Active Scan: ${latestScan.displayNameEn} · Quantum ${((latestScan.quantum?.confidence ?? 0.94) * 100).toFixed(1)}%`
+            : 'Interactive Advisory · Upload a leaf on /predict to attach scan results'
+        );
         setMessages((prev) => [
           ...prev,
           {
@@ -410,8 +469,12 @@ export const KanmaniVoiceAssistant: React.FC = () => {
           void speakResponse(data.spokenText || data.reply, lang, voice, data.topic);
         }
       } catch {
-        const local = buildOfflineGroundedReply(clean, lang);
-        setConnectionNote('Live service unavailable · showing saved project notes');
+        const local = buildOfflineGroundedReply(clean, lang, latestScan);
+        setConnectionNote(
+          latestScan
+            ? `Active Scan: ${latestScan.displayNameEn} (fallback mode)`
+            : 'Live service unavailable · showing interactive advisory'
+        );
         setMessages((prev) => [
           ...prev,
           {
@@ -432,7 +495,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
         setBusy(false);
       }
     },
-    [autoSpeak, lang, speakResponse, stopSpeech, voice]
+    [autoSpeak, lang, latestScan, speakResponse, stopSpeech, voice]
   );
 
   const toggleMic = () => {

@@ -363,7 +363,7 @@ export const PredictionSuite: React.FC<PredictionSuiteProps> = ({ compact = fals
             };
             const meta = CLASS_META[data.quantum.predictedClass] || CLASS_META.tomato_healthy;
             setApiOnline(true);
-            setDualResult({
+            const liveResult: DualLeafScanResult = {
               displayNameEn: data.displayNameEn,
               displayNameKn: data.displayNameKn,
               agreement: data.agreement,
@@ -373,7 +373,14 @@ export const PredictionSuite: React.FC<PredictionSuiteProps> = ({ compact = fals
               classical: data.classical,
               pixels,
               notes: meta.notes,
-            });
+            };
+            setDualResult(liveResult);
+            try {
+              sessionStorage.setItem('kanmani_latest_scan', JSON.stringify(liveResult));
+              window.dispatchEvent(new CustomEvent('kanmani:scan-result', { detail: liveResult }));
+            } catch {
+              // ignore storage errors
+            }
             return;
           }
         } catch {
@@ -383,6 +390,12 @@ export const PredictionSuite: React.FC<PredictionSuiteProps> = ({ compact = fals
       setApiOnline(false);
       const offline = await analyzeImageOffline(selectedFile, pixels);
       setDualResult(offline);
+      try {
+        sessionStorage.setItem('kanmani_latest_scan', JSON.stringify(offline));
+        window.dispatchEvent(new CustomEvent('kanmani:scan-result', { detail: offline }));
+      } catch {
+        // ignore storage errors
+      }
     } catch (err) {
       setScanError(err instanceof Error ? err.message : 'Unable to scan image. Try another JPG or PNG file.');
     } finally {
