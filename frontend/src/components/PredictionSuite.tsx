@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Atom,
+  BarChart3,
   CheckCircle2,
   Cpu,
+  Grid3X3,
   Leaf,
   Loader2,
   ScanLine,
@@ -64,6 +66,189 @@ interface DualLeafScanResult {
   pixels: LeafPixelProfile;
   notes: string[];
 }
+
+interface PerClassEvalMetric {
+  precision: number;
+  recall: number;
+  f1: number;
+  support: number;
+}
+
+interface EvalTestSplit {
+  accuracy: number;
+  macroF1: number;
+  perClass: Record<string, PerClassEvalMetric>;
+  confusionMatrix: number[][];
+  testSamples: number;
+}
+
+interface TrainingMetricsPayload {
+  schemaVersion: string;
+  dataset: {
+    name: string;
+    nearDuplicatesRemoved: number;
+    totals: { train: number; val: number; test: number };
+    classes: string[];
+  };
+  classical: {
+    fullCnnLr: {
+      modelVersion: string;
+      architecture: string;
+      test: EvalTestSplit;
+      inferenceLatency?: { meanMs: number; p95Ms: number };
+    };
+    pca4Logistic: {
+      modelVersion: string;
+      architecture: string;
+      trainingSeconds: number;
+      test: EvalTestSplit;
+    };
+    pca4Mlp: {
+      modelVersion: string;
+      architecture: string;
+      trainingSeconds: number;
+      test: EvalTestSplit;
+    };
+  };
+  quantum: {
+    selectedModel: {
+      modelVersion: string;
+      trainingSeconds: number;
+      test: EvalTestSplit;
+      circuitLatency?: { meanMs: number; p95Ms: number };
+    };
+    circuitSpecs: {
+      backend: string;
+      pennylaneVersion: string;
+      nQubits: number;
+      nLayers: number;
+      circuitDepth: number;
+      numGates: number;
+      trainableQuantumParams: number;
+      trainableReadoutParams: number;
+    };
+  };
+}
+
+type EvalMatrixModelKey = 'quantum' | 'classical' | 'sideBySide' | 'pca4Lr' | 'pca4Mlp';
+
+// Verbatim recorded PlantVillage v2.2 evaluation snapshot (fallback before async fetch resolves)
+const DEFAULT_EVAL_METRICS: TrainingMetricsPayload = {
+  schemaVersion: '2.2',
+  dataset: {
+    name: 'PlantVillage Tomato (4-class color subset)',
+    nearDuplicatesRemoved: 11,
+    totals: { train: 975, val: 207, test: 207 },
+    classes: [
+      'tomato_bacterial_spot',
+      'tomato_early_blight',
+      'tomato_healthy',
+      'tomato_late_blight',
+    ],
+  },
+  classical: {
+    fullCnnLr: {
+      modelVersion: 'classical-resnet18-finetuned-v2',
+      architecture: 'Fine-Tuned ResNet18 (layer4 + Dropout + Linear)',
+      test: {
+        accuracy: 0.971,
+        macroF1: 0.9709,
+        perClass: {
+          tomato_bacterial_spot: { precision: 0.9623, recall: 1.0, f1: 0.9808, support: 51 },
+          tomato_early_blight: { precision: 0.9434, recall: 0.9615, f1: 0.9524, support: 52 },
+          tomato_healthy: { precision: 1.0, recall: 1.0, f1: 1.0, support: 52 },
+          tomato_late_blight: { precision: 0.9796, recall: 0.9231, f1: 0.9505, support: 52 },
+        },
+        confusionMatrix: [
+          [51, 0, 0, 0],
+          [1, 50, 0, 1],
+          [0, 0, 52, 0],
+          [1, 3, 0, 48],
+        ],
+        testSamples: 207,
+      },
+      inferenceLatency: { meanMs: 27.89, p95Ms: 34.67 },
+    },
+    pca4Logistic: {
+      modelVersion: 'classical-pca4-lr-v2',
+      architecture: 'Fine-Tuned ResNet18 -> PCA(4) + LogisticRegression',
+      trainingSeconds: 0.016,
+      test: {
+        accuracy: 0.9662,
+        macroF1: 0.966,
+        perClass: {
+          tomato_bacterial_spot: { precision: 0.9444, recall: 1.0, f1: 0.9714, support: 51 },
+          tomato_early_blight: { precision: 0.9434, recall: 0.9615, f1: 0.9524, support: 52 },
+          tomato_healthy: { precision: 1.0, recall: 1.0, f1: 1.0, support: 52 },
+          tomato_late_blight: { precision: 0.9792, recall: 0.9038, f1: 0.94, support: 52 },
+        },
+        confusionMatrix: [
+          [51, 0, 0, 0],
+          [1, 50, 0, 1],
+          [0, 0, 52, 0],
+          [2, 3, 0, 47],
+        ],
+        testSamples: 207,
+      },
+    },
+    pca4Mlp: {
+      modelVersion: 'classical-pca4-mlp-v2',
+      architecture: 'Fine-Tuned ResNet18 -> PCA(4) + MLP(16, 8)',
+      trainingSeconds: 0.1694,
+      test: {
+        accuracy: 0.9614,
+        macroF1: 0.9611,
+        perClass: {
+          tomato_bacterial_spot: { precision: 0.9259, recall: 0.9804, f1: 0.9524, support: 51 },
+          tomato_early_blight: { precision: 0.9273, recall: 0.9808, f1: 0.9533, support: 52 },
+          tomato_healthy: { precision: 1.0, recall: 1.0, f1: 1.0, support: 52 },
+          tomato_late_blight: { precision: 1.0, recall: 0.8846, f1: 0.9388, support: 52 },
+        },
+        confusionMatrix: [
+          [50, 1, 0, 0],
+          [1, 51, 0, 0],
+          [0, 0, 52, 0],
+          [3, 3, 0, 46],
+        ],
+        testSamples: 207,
+      },
+    },
+  },
+  quantum: {
+    selectedModel: {
+      modelVersion: 'quantum-vqc-4q-entangled-reuploading-v2.2',
+      trainingSeconds: 57.666,
+      test: {
+        accuracy: 0.971,
+        macroF1: 0.9709,
+        perClass: {
+          tomato_bacterial_spot: { precision: 0.9808, recall: 1.0, f1: 0.9903, support: 51 },
+          tomato_early_blight: { precision: 0.9434, recall: 0.9615, f1: 0.9524, support: 52 },
+          tomato_healthy: { precision: 0.9811, recall: 1.0, f1: 0.9905, support: 52 },
+          tomato_late_blight: { precision: 0.9796, recall: 0.9231, f1: 0.9505, support: 52 },
+        },
+        confusionMatrix: [
+          [51, 0, 0, 0],
+          [1, 50, 0, 1],
+          [0, 0, 52, 0],
+          [0, 3, 1, 48],
+        ],
+        testSamples: 207,
+      },
+      circuitLatency: { meanMs: 15.34, p95Ms: 18.02 },
+    },
+    circuitSpecs: {
+      backend: 'pennylane.default.qubit (classical statevector simulator)',
+      pennylaneVersion: '0.42.3',
+      nQubits: 4,
+      nLayers: 4,
+      circuitDepth: 24,
+      numGates: 48,
+      trainableQuantumParams: 48,
+      trainableReadoutParams: 36,
+    },
+  },
+};
 
 const CLASS_ORDER = [
   'tomato_healthy',
@@ -327,6 +512,46 @@ export const PredictionSuite: React.FC<PredictionSuiteProps> = ({ compact = fals
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string>('');
   const [dualResult, setDualResult] = useState<DualLeafScanResult | null>(null);
+  const [evalMetrics, setEvalMetrics] = useState<TrainingMetricsPayload>(DEFAULT_EVAL_METRICS);
+  const [evalSource, setEvalSource] = useState<'live-api' | 'snapshot-v2.2'>('snapshot-v2.2');
+  const [activeMatrixView, setActiveMatrixView] = useState<EvalMatrixModelKey>('sideBySide');
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadMetrics = async () => {
+      if (HAS_LIVE_BACKEND) {
+        try {
+          const res = await apiFetch(`${API_BASE}/v1/training-metrics`);
+          if (res.ok) {
+            const payload = (await res.json()) as TrainingMetricsPayload;
+            if (!cancelled && payload?.quantum?.selectedModel?.test?.confusionMatrix) {
+              setEvalMetrics(payload);
+              setEvalSource('live-api');
+              return;
+            }
+          }
+        } catch {
+          // Fall through to bundled recorded v2.2 snapshot
+        }
+      }
+      try {
+        const res = await fetch('/snapshot/training-metrics.json');
+        if (res.ok) {
+          const payload = (await res.json()) as TrainingMetricsPayload;
+          if (!cancelled && payload?.quantum?.selectedModel?.test?.confusionMatrix) {
+            setEvalMetrics(payload);
+            setEvalSource('snapshot-v2.2');
+          }
+        }
+      } catch {
+        // Keep exact verbatim DEFAULT_EVAL_METRICS fallback
+      }
+    };
+    void loadMetrics();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleFilePick = (file: File | null) => {
     if (!file) return;
@@ -768,6 +993,458 @@ export const PredictionSuite: React.FC<PredictionSuiteProps> = ({ compact = fals
           )}
         </div>
       </div>
+
+      {/* EVALUATION MATRIX SECTION (Held-Out PlantVillage Test Benchmark, n = 207) */}
+      {(() => {
+        const matrixClasses = evalMetrics.dataset.classes;
+        const qSpec = evalMetrics.quantum.circuitSpecs;
+        const qTotalParams = qSpec.trainableQuantumParams + qSpec.trainableReadoutParams;
+        const benchmarkRows: Array<{
+          key: Exclude<EvalMatrixModelKey, 'sideBySide'>;
+          name: string;
+          badge: string;
+          badgeTone: string;
+          featureSpace: string;
+          params: string;
+          test: EvalTestSplit;
+          note: string;
+        }> = [
+          {
+            key: 'quantum',
+            name: '4-Qubit PennyLane VQC',
+            badge: 'PRIMARY',
+            badgeTone: 'bg-cyan-500/15 text-cyan-300 border-cyan-400/30',
+            featureSpace: 'PCA(4) → 4q Re-Uploading',
+            params: `${qTotalParams} (${qSpec.trainableQuantumParams}q + ${qSpec.trainableReadoutParams})`,
+            test: evalMetrics.quantum.selectedModel.test,
+            note: evalMetrics.quantum.selectedModel.circuitLatency
+              ? `${evalMetrics.quantum.selectedModel.circuitLatency.meanMs} ms mean · ${evalMetrics.quantum.selectedModel.circuitLatency.p95Ms} ms p95`
+              : `${qSpec.nQubits}q · depth ${qSpec.circuitDepth}`,
+          },
+          {
+            key: 'classical',
+            name: 'Classical ResNet18 Transfer',
+            badge: 'REFERENCE',
+            badgeTone: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30',
+            featureSpace: '512-d Fine-Tuned CNN',
+            params: '~8.4M (layer4 + fc)',
+            test: evalMetrics.classical.fullCnnLr.test,
+            note: evalMetrics.classical.fullCnnLr.inferenceLatency
+              ? `${evalMetrics.classical.fullCnnLr.inferenceLatency.meanMs} ms mean · ${evalMetrics.classical.fullCnnLr.inferenceLatency.p95Ms} ms p95`
+              : '12 epochs',
+          },
+          {
+            key: 'pca4Lr',
+            name: 'Classical PCA-4 Logistic Reg.',
+            badge: 'BASELINE',
+            badgeTone: 'bg-amber-500/15 text-amber-300 border-amber-400/30',
+            featureSpace: 'PCA(4) Linear Head',
+            params: '20 (4×4 + 4)',
+            test: evalMetrics.classical.pca4Logistic.test,
+            note: `Trained in ${evalMetrics.classical.pca4Logistic.trainingSeconds.toFixed(3)} s`,
+          },
+          {
+            key: 'pca4Mlp',
+            name: 'Classical PCA-4 MLP (16, 8)',
+            badge: 'BASELINE',
+            badgeTone: 'bg-purple-500/15 text-purple-300 border-purple-400/30',
+            featureSpace: 'PCA(4) 2-Layer MLP',
+            params: '244 (4→16→8→4)',
+            test: evalMetrics.classical.pca4Mlp.test,
+            note: `Trained in ${evalMetrics.classical.pca4Mlp.trainingSeconds.toFixed(3)} s`,
+          },
+        ];
+
+        const activePerClassModel: Exclude<EvalMatrixModelKey, 'sideBySide'> =
+          activeMatrixView === 'sideBySide' ? 'quantum' : activeMatrixView;
+        const activeSplit =
+          benchmarkRows.find((r) => r.key === activePerClassModel)?.test ??
+          evalMetrics.quantum.selectedModel.test;
+        const activeModelTitle =
+          benchmarkRows.find((r) => r.key === activePerClassModel)?.name ?? '4-Qubit PennyLane VQC';
+
+        const renderConfusionMatrix = (
+          title: string,
+          accentClass: string,
+          split: EvalTestSplit,
+          tone: 'cyan' | 'emerald' | 'amber' | 'purple'
+        ) => {
+          const correctTotal = split.confusionMatrix.reduce(
+            (sum, row, idx) => sum + (row[idx] ?? 0),
+            0
+          );
+          const diagBase =
+            tone === 'cyan'
+              ? 'rgba(56, 189, 248,'
+              : tone === 'emerald'
+                ? 'rgba(16, 185, 129,'
+                : tone === 'amber'
+                  ? 'rgba(245, 158, 11,'
+                  : 'rgba(168, 85, 247,';
+
+          return (
+            <div
+              className={`rounded-2xl border p-4 ${
+                isLight ? 'border-slate-200 bg-slate-50/70' : 'border-white/10 bg-black/25'
+              }`}
+            >
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className={`font-mono text-xs font-bold uppercase tracking-wider ${accentClass}`}>
+                    {title}
+                  </div>
+                  <div className="font-mono text-[10px] opacity-65">
+                    Rows = True Class · Columns = Predicted Class
+                  </div>
+                </div>
+                <div className="rounded-lg border border-white/10 bg-black/20 px-2.5 py-1 font-mono text-[11px] font-bold">
+                  {correctTotal}/{split.testSamples} ({(split.accuracy * 100).toFixed(2)}%)
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[340px] border-separate border-spacing-1 text-center font-mono text-[11px]">
+                  <thead>
+                    <tr>
+                      <th className="px-1.5 py-1 text-left text-[9px] uppercase tracking-wider opacity-60">
+                        True \ Pred
+                      </th>
+                      {matrixClasses.map((cls) => (
+                        <th
+                          key={cls}
+                          className="px-1.5 py-1 text-[10px] font-semibold opacity-85"
+                        >
+                          {CLASS_META[cls]?.short ?? cls}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {split.confusionMatrix.map((row, rIdx) => {
+                      const rowTotal = row.reduce((a, b) => a + b, 0) || 1;
+                      const trueCls = matrixClasses[rIdx];
+                      return (
+                        <tr key={trueCls ?? rIdx}>
+                          <td className="whitespace-nowrap px-1.5 py-1.5 text-left text-[10px] font-semibold opacity-85">
+                            {CLASS_META[trueCls]?.short ?? trueCls}
+                          </td>
+                          {row.map((val, cIdx) => {
+                            const isDiag = rIdx === cIdx;
+                            const ratio = val / rowTotal;
+                            const pct = (ratio * 100).toFixed(0);
+                            const bgStyle = isDiag
+                              ? { backgroundColor: `${diagBase} ${0.18 + ratio * 0.42})` }
+                              : val > 0
+                                ? { backgroundColor: `rgba(239, 68, 68, ${0.18 + Math.min(ratio * 2.5, 0.45)})` }
+                                : undefined;
+                            return (
+                              <td
+                                key={`${rIdx}-${cIdx}`}
+                                style={bgStyle}
+                                className={`rounded-lg border px-2 py-2 transition-colors ${
+                                  isDiag
+                                    ? 'border-white/20 font-bold'
+                                    : val > 0
+                                      ? 'border-red-400/35 font-semibold text-red-200'
+                                      : isLight
+                                        ? 'border-slate-200/80 bg-white/60 text-slate-400'
+                                        : 'border-white/5 bg-white/[0.02] text-white/30'
+                                }`}
+                                title={`True: ${CLASS_META[trueCls]?.short ?? trueCls} | Predicted: ${CLASS_META[matrixClasses[cIdx]]?.short ?? matrixClasses[cIdx]} | Count: ${val} (${pct}%)`}
+                              >
+                                <div className="text-sm leading-none">{val}</div>
+                                <div className="mt-0.5 text-[9px] opacity-75">
+                                  {val > 0 ? `${pct}%` : '—'}
+                                </div>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        };
+
+        return (
+          <div className={`${cardCls} space-y-5`}>
+            {/* Section Header */}
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-widest text-cyan-400">
+                  <Grid3X3 className="h-4 w-4" />
+                  EVALUATION MATRIX · HELD-OUT PLANTVILLAGE TEST BENCHMARK
+                </div>
+                <h4 className="mt-1 text-lg font-bold tracking-tight">
+                  Quantum VQC vs. Classical Baselines (n = {evalMetrics.dataset.totals.test} Test Leaves)
+                </h4>
+                <p className="mt-0.5 text-xs opacity-70">
+                  Recorded held-out metrics on {evalMetrics.dataset.name} ({evalMetrics.dataset.totals.train} train /{' '}
+                  {evalMetrics.dataset.totals.val} val / {evalMetrics.dataset.totals.test} test ·{' '}
+                  {evalMetrics.dataset.nearDuplicatesRemoved} near-duplicates removed).
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+                <span className="rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-1 font-semibold text-cyan-300">
+                  SCHEMA v{evalMetrics.schemaVersion}
+                </span>
+                <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 opacity-80">
+                  SOURCE: {evalSource === 'live-api' ? 'LIVE /v1/training-metrics' : 'RECORDED SNAPSHOT v2.2'}
+                </span>
+              </div>
+            </div>
+
+            {/* 1. Model Benchmark Comparison Table */}
+            <div className="overflow-x-auto rounded-2xl border border-white/10">
+              <table className="w-full min-w-[640px] text-left text-xs">
+                <thead
+                  className={`font-mono text-[10px] uppercase tracking-wider ${
+                    isLight ? 'bg-slate-100 text-slate-600' : 'bg-white/[0.04] text-slate-300'
+                  }`}
+                >
+                  <tr>
+                    <th className="px-4 py-3">Model</th>
+                    <th className="px-3 py-3">Feature Space</th>
+                    <th className="px-3 py-3">Trainable Params</th>
+                    <th className="px-3 py-3 text-right">Test Accuracy</th>
+                    <th className="px-3 py-3 text-right">Macro-F1</th>
+                    <th className="px-4 py-3">Latency / Training Note</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10">
+                  {benchmarkRows.map((row) => {
+                    const isSelected = activeMatrixView === row.key;
+                    return (
+                      <tr
+                        key={row.key}
+                        onClick={() => setActiveMatrixView(row.key)}
+                        className={`cursor-pointer transition-colors ${
+                          isSelected
+                            ? isLight
+                              ? 'bg-emerald-50/90'
+                              : 'bg-cyan-500/10'
+                            : isLight
+                              ? 'hover:bg-slate-50'
+                              : 'hover:bg-white/[0.03]'
+                        }`}
+                      >
+                        <td className="px-4 py-3 font-semibold">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span>{row.name}</span>
+                            <span
+                              className={`rounded-md border px-1.5 py-0.5 font-mono text-[9px] font-bold ${row.badgeTone}`}
+                            >
+                              {row.badge}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 font-mono text-[11px] opacity-80">{row.featureSpace}</td>
+                        <td className="px-3 py-3 font-mono text-[11px] opacity-85">{row.params}</td>
+                        <td className="px-3 py-3 text-right font-mono font-bold text-cyan-300">
+                          {(row.test.accuracy * 100).toFixed(2)}%
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono font-bold text-emerald-300">
+                          {row.test.macroF1.toFixed(4)}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-[11px] opacity-75">{row.note}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* 2. Interactive 4x4 Confusion Matrix Toggle Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider opacity-85">
+                <BarChart3 className="h-4 w-4 text-emerald-400" />
+                4×4 CONFUSION MATRIX HEATMAP
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: 'sideBySide', label: 'Side-by-Side (VQC vs ResNet18)' },
+                    { id: 'quantum', label: '4q Quantum VQC' },
+                    { id: 'classical', label: 'ResNet18 Transfer' },
+                    { id: 'pca4Lr', label: 'PCA-4 LR' },
+                    { id: 'pca4Mlp', label: 'PCA-4 MLP' },
+                  ] as Array<{ id: EvalMatrixModelKey; label: string }>
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveMatrixView(tab.id)}
+                    className={`rounded-xl border px-3 py-1.5 font-mono text-[10px] font-bold transition ${
+                      activeMatrixView === tab.id
+                        ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
+                        : isLight
+                          ? 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                          : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Confusion Matrix Grid */}
+            {activeMatrixView === 'sideBySide' ? (
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                {renderConfusionMatrix(
+                  '4-Qubit PennyLane VQC (Primary)',
+                  'text-cyan-400',
+                  evalMetrics.quantum.selectedModel.test,
+                  'cyan'
+                )}
+                {renderConfusionMatrix(
+                  'Classical ResNet18 Transfer (Reference)',
+                  'text-emerald-400',
+                  evalMetrics.classical.fullCnnLr.test,
+                  'emerald'
+                )}
+              </div>
+            ) : activeMatrixView === 'quantum' ? (
+              renderConfusionMatrix(
+                '4-Qubit PennyLane VQC (Primary)',
+                'text-cyan-400',
+                evalMetrics.quantum.selectedModel.test,
+                'cyan'
+              )
+            ) : activeMatrixView === 'classical' ? (
+              renderConfusionMatrix(
+                'Classical ResNet18 Transfer (Reference)',
+                'text-emerald-400',
+                evalMetrics.classical.fullCnnLr.test,
+                'emerald'
+              )
+            ) : activeMatrixView === 'pca4Lr' ? (
+              renderConfusionMatrix(
+                'Classical PCA-4 Logistic Regression',
+                'text-amber-400',
+                evalMetrics.classical.pca4Logistic.test,
+                'amber'
+              )
+            ) : (
+              renderConfusionMatrix(
+                'Classical PCA-4 MLP (16, 8)',
+                'text-purple-400',
+                evalMetrics.classical.pca4Mlp.test,
+                'purple'
+              )
+            )}
+
+            {/* 3. Per-Class Precision / Recall / F1 / Support Matrix */}
+            <div
+              className={`rounded-2xl border p-4 ${
+                isLight ? 'border-slate-200 bg-slate-50/70' : 'border-white/10 bg-black/25'
+              }`}
+            >
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-300">
+                  PER-CLASS CLASSIFICATION REPORT · {activeModelTitle.toUpperCase()}
+                </div>
+                <div className="font-mono text-[10px] opacity-65">
+                  Macro-F1 {activeSplit.macroF1.toFixed(4)} · Accuracy {(activeSplit.accuracy * 100).toFixed(2)}%
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[520px] text-left font-mono text-xs">
+                  <thead className="border-b border-white/10 text-[10px] uppercase tracking-wider opacity-65">
+                    <tr>
+                      <th className="py-2 pr-3">Pathology Class</th>
+                      <th className="px-3 py-2 text-right">Precision</th>
+                      <th className="px-3 py-2 text-right">Recall</th>
+                      <th className="px-3 py-2 text-right">F1-Score</th>
+                      <th className="px-3 py-2">F1 Bar</th>
+                      <th className="pl-3 py-2 text-right">Support</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {matrixClasses.map((cls) => {
+                      const m = activeSplit.perClass[cls];
+                      if (!m) return null;
+                      const meta = CLASS_META[cls];
+                      return (
+                        <tr key={cls}>
+                          <td className="py-2.5 pr-3 font-sans font-semibold">
+                            <span className="inline-flex items-center gap-2">
+                              <span
+                                className="h-2.5 w-2.5 rounded-full"
+                                style={{ backgroundColor: meta?.color ?? '#38BDF8' }}
+                              />
+                              {meta?.short ?? cls}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 text-right">{(m.precision * 100).toFixed(2)}%</td>
+                          <td className="px-3 py-2.5 text-right">{(m.recall * 100).toFixed(2)}%</td>
+                          <td className="px-3 py-2.5 text-right font-bold text-cyan-300">
+                            {(m.f1 * 100).toFixed(2)}%
+                          </td>
+                          <td className="w-32 px-3 py-2.5">
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                              <div
+                                className="h-full rounded-full"
+                                style={{
+                                  width: `${Math.round(m.f1 * 100)}%`,
+                                  backgroundColor: meta?.color ?? '#38BDF8',
+                                }}
+                              />
+                            </div>
+                          </td>
+                          <td className="pl-3 py-2.5 text-right opacity-80">{m.support}</td>
+                        </tr>
+                      );
+                    })}
+                    <tr className="border-t border-white/15 font-bold">
+                      <td className="py-2.5 pr-3 font-sans">Macro Average / Total</td>
+                      <td className="px-3 py-2.5 text-right">
+                        {(
+                          (matrixClasses.reduce(
+                            (sum, cls) => sum + (activeSplit.perClass[cls]?.precision ?? 0),
+                            0
+                          ) /
+                            Math.max(matrixClasses.length, 1)) *
+                          100
+                        ).toFixed(2)}
+                        %
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        {(
+                          (matrixClasses.reduce(
+                            (sum, cls) => sum + (activeSplit.perClass[cls]?.recall ?? 0),
+                            0
+                          ) /
+                            Math.max(matrixClasses.length, 1)) *
+                          100
+                        ).toFixed(2)}
+                        %
+                      </td>
+                      <td className="px-3 py-2.5 text-right text-emerald-300">
+                        {(activeSplit.macroF1 * 100).toFixed(2)}%
+                      </td>
+                      <td className="px-3 py-2.5 text-[10px] opacity-65">Held-out test</td>
+                      <td className="pl-3 py-2.5 text-right">{activeSplit.testSamples}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* 4. Scientific Provenance & Simulator Boundary */}
+            <div className="rounded-xl border border-white/10 bg-black/20 px-3.5 py-2.5 font-mono text-[10px] leading-relaxed opacity-75">
+              <strong className="text-cyan-300">SIMULATOR BOUNDARY:</strong> Primary model executes on{' '}
+              {qSpec.backend} (PennyLane {qSpec.pennylaneVersion}, {qSpec.nQubits} qubits, {qSpec.nLayers} layers,
+              depth {qSpec.circuitDepth}, {qSpec.numGates} gates, {qTotalParams} trainable head params). Both
+              4-qubit VQC and Fine-Tuned ResNet18 achieve 97.10% accuracy (Macro-F1 0.9709) on the same 207-image
+              held-out split — no quantum hardware speedup or supremacy is claimed.
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };
