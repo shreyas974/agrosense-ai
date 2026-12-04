@@ -220,10 +220,36 @@ export const KanmaniVoiceAssistant: React.FC = () => {
   }, []);
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
 
-  const speakResponse = useCallback(async (text: string, targetLang: LockedLang, targetVoice: VoiceGender) => {
+  const speakResponse = useCallback(async (text: string, targetLang: LockedLang, targetVoice: VoiceGender, topic?: string) => {
     stopSpeech();
     const run = speechRun.current;
     setSpeaking(true);
+    const playStaticKannadaNeural = async (): Promise<boolean> => {
+      if (targetLang !== 'kn') return false;
+      const validTopics = new Set(['quantum-vqc', 'gazebo-rover', 'soil-irrigation', 'crop-advisory', 'general']);
+      const safeTopic = topic && validTopics.has(topic) ? topic : 'general';
+      const genderKey = targetVoice === 'MALE' ? 'male' : 'female';
+      const clipUrl = `/audio/kn/${safeTopic}_${genderKey}.mp3`;
+      try {
+        const audio = new Audio(clipUrl);
+        audioRef.current = audio;
+        audio.onended = () => {
+          if (run === speechRun.current) setSpeaking(false);
+        };
+        audio.onerror = () => {
+          if (run === speechRun.current) setSpeaking(false);
+        };
+        setTtsStatus(
+          targetVoice === 'MALE'
+            ? 'Neural Kannada · kn-IN-GaganNeural (Male)'
+            : 'Neural Kannada · kn-IN-SapnaNeural (Female)'
+        );
+        await audio.play();
+        return true;
+      } catch {
+        return false;
+      }
+    };
     const browserSpeech = () => {
       if (run !== speechRun.current) return;
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -303,8 +329,13 @@ export const KanmaniVoiceAssistant: React.FC = () => {
         setTtsStatus(`Service voice · ${targetLang} · ${targetVoice.toLowerCase()}`);
         await audio.play();
         return;
-      } catch { browserSpeech(); return; }
+      } catch {
+        if (await playStaticKannadaNeural()) return;
+        browserSpeech();
+        return;
+      }
     }
+    if (await playStaticKannadaNeural()) return;
     browserSpeech();
   }, [stopSpeech]);
 
@@ -339,7 +370,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
           },
         ]);
         if (autoSpeak) {
-          void speakResponse(local.reply, lang, voice);
+          void speakResponse(local.reply, lang, voice, local.topic);
         }
         setBusy(false);
         requestBusy.current = false;
@@ -376,24 +407,25 @@ export const KanmaniVoiceAssistant: React.FC = () => {
           },
         ]);
         if (autoSpeak) {
-          void speakResponse(data.spokenText || data.reply, lang, voice);
+          void speakResponse(data.spokenText || data.reply, lang, voice, data.topic);
         }
       } catch {
-        const fallback = buildOfflineGroundedReply(clean, lang).reply;
+        const local = buildOfflineGroundedReply(clean, lang);
         setConnectionNote('Live service unavailable · showing saved project notes');
         setMessages((prev) => [
           ...prev,
           {
             id: `err-${Date.now()}`,
             role: 'assistant',
-            text: fallback,
+            text: local.reply,
             lang,
             voice,
+            topic: local.topic,
             time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           },
         ]);
         if (autoSpeak) {
-          void speakResponse(fallback, lang, voice);
+          void speakResponse(local.reply, lang, voice, local.topic);
         }
       } finally {
         requestBusy.current = false;
@@ -610,7 +642,7 @@ export const KanmaniVoiceAssistant: React.FC = () => {
                     {m.role === 'assistant' && (
                       <button
                         type="button"
-                        onClick={() => void speakResponse(m.text, m.lang, voice)}
+                        onClick={() => void speakResponse(m.text, m.lang, voice, m.topic)}
                         className="text-specimen-accent hover:underline"
                       >
                         Replay
